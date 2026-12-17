@@ -36,7 +36,7 @@ def fetch_recent_disaster():
         "ship sinking OR port explosion OR power grid outage"
     ]
     random.shuffle(queries)
-    base_news_url = "".join(["https://", "https://google.com", "/rss/search?q="])
+    base_news_url = "".join(["https://", "news.google.com", "/rss/search?q="])
 
     for q in queries:
         encoded_q = urllib.parse.quote(f"{q} when:1d")
@@ -55,7 +55,7 @@ def fetch_recent_disaster():
         "link": "Classified Archive"
     }
 
-# 3. توليد السيناريو والمشاهد عبر Gemini مع التبديل التلقائي للنماذج عند الضغط
+# 3. توليد السيناريو والمشاهد عبر نماذج Gemini 3.8 و 3.5 الحديثة
 def generate_episode_script(news, bible):
     ep_num = bible["episode_count"] + 1
     prompt = f"""
@@ -99,27 +99,26 @@ def generate_episode_script(news, bible):
     """
     
     models_to_try = [
-        "gemini-2.5-flash",
-        "gemini-2.5-pro",
+        "gemini-3.8-flash",
         "gemini-3.5-flash-lite",
-        "gemini-2.0-flash"
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite"
     ]
     
-    for model_name in models_to_try:
-        for attempt in range(2):
-            try:
-                print(f"Trying model: {model_name} (attempt {attempt+1})...")
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config={"response_mime_type": "application/json"}
-                )
-                return json.loads(response.text)
-            except Exception as e:
-                print(f"Model {model_name} failed: {e}")
-                time.sleep(10)
+    for attempt, model_name in enumerate(models_to_try):
+        try:
+            print(f"Trying model: {model_name} (attempt {attempt+1})...")
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config={"response_mime_type": "application/json"}
+            )
+            return json.loads(response.text)
+        except Exception as e:
+            print(f"Model {model_name} failed: {e}")
+            time.sleep(20)
                 
-    raise RuntimeError("All Gemini models are currently unavailable due to high demand.")
+    raise RuntimeError("All Gemini models are currently busy. Will retry on next run.")
 
 # 4. توليد الصوت المجاني عبر Edge-TTS
 async def generate_voice(text, output_path):
