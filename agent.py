@@ -196,7 +196,7 @@ def create_dark_ambient_audio(duration):
     pulse = 0.7 + 0.3 * np.sin(2 * np.pi * 0.25 * t)
     val = (0.04 * wave * pulse).astype(np.float32)
     stereo = np.column_stack((val, val))
-    return AudioArrayClip(stereo, fps=sample_rate)
+    return AudioArrayClip(stereo, fps=sample_rate).set_duration(duration)
 
 # 8. المونتاج السينمائي المتنوع
 def build_video(scenes):
@@ -242,9 +242,10 @@ def build_video(scenes):
         time.sleep(1.5)
         
     concatenated = concatenate_videoclips(clips, method="compose", padding=-0.3)
-    bg_music = create_dark_ambient_audio(concatenated.duration)
-    final_audio = CompositeAudioClip([concatenated.audio, bg_music])
-    final_video = concatenated.set_audio(final_audio)
+    total_dur = concatenated.duration
+    bg_music = create_dark_ambient_audio(total_dur)
+    final_audio = CompositeAudioClip([concatenated.audio, bg_music]).set_duration(total_dur)
+    final_video = concatenated.set_audio(final_audio).set_duration(total_dur)
     
     output_video = "final_episode.mp4"
     final_video.write_videofile(output_video, fps=24, codec="libx264", audio_codec="aac", threads=4)
