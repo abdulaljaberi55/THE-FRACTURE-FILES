@@ -77,7 +77,7 @@ def call_gemini_json(prompt):
             time.sleep(wait_sec)
     raise RuntimeError("Gemini models temporarily unavailable after 8 attempts.")
 
-# 3. توليد السيناريو في طلبين فقط (44 مشهداً = +3.5 دقائق) لتقليل الضغط على API
+# 3. توليد السيناريو في طلبين فقط (44 مشهداً = +3.5 دقائق)
 def generate_full_episode(news, bible):
     ep_num = bible["episode_count"] + 1
     
@@ -129,10 +129,20 @@ def generate_full_episode(news, bible):
     meta["scenes"] = part1_scenes + part2_data.get("scenes", [])
     return meta
 
-# 4. توليد الصوت عبر Edge-TTS
+# 4. توليد الصوت عبر Edge-TTS مع إعادة المحاولة عند انقطاع الاتصال
 async def generate_voice(text, output_path):
-    communicate = edge_tts.Communicate(text, "en-US-ChristopherNeural", rate="-4%")
-    await communicate.save(output_path)
+    voices = ["en-US-ChristopherNeural", "en-US-GuyNeural"]
+    for attempt in range(5):
+        voice = voices[attempt % len(voices)]
+        try:
+            communicate = edge_tts.Communicate(text, voice, rate="-4%", max_retries=3, retry_delay=2.0)
+            await communicate.save(output_path)
+            if os.path.exists(output_path) and os.path.getsize(output_path) > 1000:
+                return True
+        except Exception as e:
+            print(f"TTS attempt {attempt+1}/5 interrupted ({e}), retrying...")
+            await asyncio.sleep(2 * (attempt + 1))
+    return False
 
 # 5. توليد صور الأنمي
 def generate_anime_image(prompt, output_path):
@@ -199,8 +209,9 @@ def build_video(scenes):
         raw_img_path = os.path.join(TEMP_DIR, f"raw_{idx}.jpg")
         final_img_path = os.path.join(TEMP_DIR, f"final_{idx}.jpg")
         
-        asyncio.run(generate_voice(scene["narration"], audio_path))
-        if not os.path.exists(audio_path):
+        voice_ok = asyncio.run(generate_voice(scene["narration"], audio_path))
+        if not voice_ok:
+            print(f"Skipping scene {idx+1} due to TTS failure.")
             continue
             
         success = generate_anime_image(scene["image_prompt"], raw_img_path)
@@ -228,7 +239,7 @@ def build_video(scenes):
             
         video_clip = video_clip.set_audio(audio_clip).crossfadein(0.3)
         clips.append(video_clip)
-        time.sleep(1.2)
+        time.sleep(1.5)
         
     concatenated = concatenate_videoclips(clips, method="compose", padding=-0.3)
     bg_music = create_dark_ambient_audio(concatenated.duration)
