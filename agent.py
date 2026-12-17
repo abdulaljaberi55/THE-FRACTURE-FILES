@@ -32,7 +32,7 @@ os.makedirs(TEMP_DIR, exist_ok=True)
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-# 2. جلب أخبار الكوارث خلال آخر 24 ساعة
+# 2. جلب أخبار الكوارث الحقيقية خلال آخر 24 ساعة
 def fetch_recent_disaster():
     queries = [
         "factory explosion OR chemical spill OR industrial fire",
@@ -59,7 +59,7 @@ def fetch_recent_disaster():
         "link": "Classified Archive"
     }
 
-# دالة مساعدة لاستدعاء Gemini مع 8 محاولات لتجاوز ضغط 503
+# دالة مساعدة لاستدعاء Gemini
 def call_gemini_json(prompt):
     models_to_try = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
     for attempt in range(8):
@@ -75,13 +75,13 @@ def call_gemini_json(prompt):
             wait_sec = 15 + (attempt * 5)
             print(f"Gemini ({model_name}) attempt {attempt+1}/8 busy, retrying in {wait_sec}s...")
             time.sleep(wait_sec)
-    raise RuntimeError("Gemini models temporarily unavailable after 8 attempts.")
+    raise RuntimeError("Gemini models temporarily unavailable.")
 
-# 3. توليد السيناريو في طلبين فقط (44 مشهداً = +3.5 دقائق)
+# 3. توليد السيناريو في جزأين (28 مشهداً = مدة دقيقتين تقريباً)
 def generate_full_episode(news, bible):
     ep_num = bible["episode_count"] + 1
     
-    print("Writing Part 1/2 (Metadata + First 22 Scenes)...")
+    print("Writing Part 1/2 (Metadata + First 14 Scenes)...")
     part1_prompt = f"""
     You are the showrunner for "{bible['series_title']}".
     SYNDICATES: {json.dumps(bible['syndicates'])}
@@ -89,10 +89,10 @@ def generate_full_episode(news, bible):
     RECENT SUMMARY: {bible['recent_episodes_summary'][-5:]}
     TODAY'S REAL NEWS: {news['title']} - {news['summary']}
     
-    Write PART 1 (Acts 1 & 2) of Episode #{ep_num}, connecting today's real disaster to the shadow war between the 5 syndicates.
-    Generate EXACTLY 22 scenes for Part 1. Each scene MUST have:
-    - "narration": 18 to 24 words of dramatic English narration by The Archivist.
-    - "image_prompt": Detailed anime visual prompt (no text in image), incorporating: "{bible['visual_style']}".
+    Write PART 1 (The Incident & Clues) of Episode #{ep_num}, connecting today's real disaster to the shadow war between the 5 syndicates.
+    Generate EXACTLY 14 scenes for Part 1. Each scene MUST have:
+    - "narration": 15 to 19 words of punchy, dramatic English narration by The Archivist.
+    - "image_prompt": Concise, vivid anime scene description (maximum 25 words, NO text in image), dark sci-fi anime style, cinematic lighting.
     
     OUTPUT STRICTLY JSON:
     {{
@@ -107,16 +107,16 @@ def generate_full_episode(news, bible):
     """
     meta = call_gemini_json(part1_prompt)
     part1_scenes = meta.get("scenes", [])
-    time.sleep(5)
+    time.sleep(4)
 
-    print("Writing Part 2/2 (Next 22 Scenes + Climax)...")
+    print("Writing Part 2/2 (Next 14 Scenes + Climax)...")
     last_narration = part1_scenes[-1]["narration"] if part1_scenes else news["title"]
     part2_prompt = f"""
-    Continue Episode #{ep_num} of "{bible['series_title']}" right after this scene: "{last_narration}".
-    Write PART 2 (Acts 3 & 4: Rival Syndicate Sabotage & Cliffhanger).
-    Generate EXACTLY 22 scenes for Part 2. Each scene MUST have:
-    - "narration": 18 to 24 words of dramatic English narration by The Archivist.
-    - "image_prompt": Detailed anime visual prompt (no text in image), incorporating: "{bible['visual_style']}".
+    Continue Episode #{ep_num} of "{bible['series_title']}" right after: "{last_narration}".
+    Write PART 2 (Rival Syndicate Sabotage & Cliffhanger).
+    Generate EXACTLY 14 scenes for Part 2. Each scene MUST have:
+    - "narration": 15 to 19 words of punchy, dramatic English narration by The Archivist.
+    - "image_prompt": Concise, vivid anime scene description (maximum 25 words, NO text in image), dark sci-fi anime style, cinematic lighting.
     
     OUTPUT STRICTLY JSON:
     {{
@@ -129,7 +129,7 @@ def generate_full_episode(news, bible):
     meta["scenes"] = part1_scenes + part2_data.get("scenes", [])
     return meta
 
-# 4. توليد الصوت عبر Edge-TTS مع إعادة المحاولة عند انقطاع الاتصال
+# 4. توليد الصوت عبر Edge-TTS
 async def generate_voice(text, output_path):
     voices = ["en-US-ChristopherNeural", "en-US-GuyNeural"]
     for attempt in range(5):
@@ -139,54 +139,85 @@ async def generate_voice(text, output_path):
             await communicate.save(output_path)
             if os.path.exists(output_path) and os.path.getsize(output_path) > 1000:
                 return True
-        except Exception as e:
-            print(f"TTS attempt {attempt+1}/5 interrupted ({e}), retrying...")
+        except Exception:
             await asyncio.sleep(2 * (attempt + 1))
     return False
 
-# 5. توليد صور الأنمي
-def generate_anime_image(prompt, output_path):
-    encoded_prompt = urllib.parse.quote(prompt)
-    seed = random.randint(1, 999999)
-    base_img_url = "".join(["https://", "image.pollinations.ai", "/prompt/"])
-    url = f"{base_img_url}{encoded_prompt}?width=1280&height=720&seed={seed}&nologo=true&model=flux"
+# 5. توليد صور الأنمي من مصادر متعددة
+def generate_anime_image(prompt, output_path, scene_idx):
+    clean_prompt = f"dark sci-fi anime key visual, {prompt}, detailed background, moody lighting, 4k"
+    encoded_prompt = urllib.parse.quote(clean_prompt[:350])
+    seed = random.randint(1, 9999999)
     
-    for attempt in range(3):
+    base_pollinations = "".join(["https://", "image.pollinations.ai", "/prompt/"])
+    base_airforce = "".join(["https://", "api.airforce", "/v1/imagine2?prompt="])
+    
+    endpoints = [
+        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed}&nologo=true&model=turbo",
+        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed+1}&nologo=true&model=flux",
+        f"{base_airforce}{encoded_prompt}&model=flux"
+    ]
+    endpoints = endpoints[scene_idx % len(endpoints):] + endpoints[:scene_idx % len(endpoints)]
+    headers = {"User-Agent": f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Scene/{scene_idx}"}
+    
+    for url in endpoints:
         try:
-            res = requests.get(url, timeout=45)
-            if res.status_code == 200 and len(res.content) > 5000:
+            res = requests.get(url, headers=headers, timeout=40)
+            if res.status_code == 200 and len(res.content) > 8000 and b"<!DOCTYPE html>" not in res.content[:100]:
                 with open(output_path, "wb") as f:
                     f.write(res.content)
                 return True
         except Exception:
-            time.sleep(4)
+            pass
+        time.sleep(2)
     return False
-# 6. إضافة تأثير السينما والترجمة النصية على الصورة
-def apply_cinematic_overlay(img_path, subtitle_text, out_path):
+# 6. إضافة واجهة استخباراتية (Anime HUD) + خطوط مسح + ترجمة سينمائية
+def apply_anime_hud_overlay(img_path, subtitle_text, scene_idx, total_scenes, ep_num, out_path):
     img = Image.open(img_path).convert("RGBA").resize((1280, 720))
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     
-    draw.rectangle([(0, 0), (1280, 45)], fill=(0, 0, 0, 220))
-    draw.rectangle([(0, 610), (1280, 720)], fill=(0, 0, 0, 210))
+    for y in range(45, 610, 4):
+        draw.line([(0, y), (1280, y)], fill=(0, 20, 30, 35), width=1)
+        
+    draw.rectangle([(0, 0), (1280, 48)], fill=(5, 10, 18, 230))
+    draw.rectangle([(0, 608), (1280, 720)], fill=(5, 10, 18, 225))
+    
+    cyan = (0, 220, 255, 180)
+    draw.line([(20, 60), (70, 60)], fill=cyan, width=2)
+    draw.line([(20, 60), (20, 110)], fill=cyan, width=2)
+    draw.line([(1210, 60), (1260, 60)], fill=cyan, width=2)
+    draw.line([(1260, 60), (1260, 110)], fill=cyan, width=2)
+    
+    try:
+        font_sub = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 25)
+        font_hud = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 16)
+    except Exception:
+        font_sub = ImageFont.load_default()
+        font_hud = ImageFont.load_default()
+        
+    hud_left = f"ARCHIVE // FILE #{ep_num:03d}  |  NODE {scene_idx+1:02d}/{total_scenes:02d}"
+    hud_right = "STATUS: CLASSIFIED // ENCRYPTED STREAM"
+    draw.text((30, 24), hud_left, fill=(0, 220, 255, 230), font=font_hud, anchor="lm")
+    draw.text((1250, 24), hud_right, fill=(255, 75, 95, 230), font=font_hud, anchor="rm")
+    
+    for b in range(14):
+        bar_h = random.randint(6, 26)
+        bx = 40 + (b * 8)
+        draw.rectangle([(bx, 595 - bar_h), (bx + 4, 595)], fill=(0, 220, 255, 160))
     
     words = subtitle_text.split()
     mid = len(words) // 2
     line1 = " ".join(words[:mid])
     line2 = " ".join(words[mid:])
     
-    try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 26)
-    except Exception:
-        font = ImageFont.load_default()
-        
-    draw.text((640, 642), line1, fill=(240, 245, 255, 255), font=font, anchor="mm")
-    draw.text((640, 678), line2, fill=(0, 220, 255, 255), font=font, anchor="mm")
+    draw.text((640, 642), line1, fill=(245, 248, 255, 255), font=font_sub, anchor="mm")
+    draw.text((640, 678), line2, fill=(0, 225, 255, 255), font=font_sub, anchor="mm")
     
     combined = Image.alpha_composite(img, overlay).convert("RGB")
     combined.save(out_path, quality=92)
 
-# 7. توليد موسيقى خلفية غامضة برمجياً كمصفوفة NumPy صحيحة
+# 7. توليد موسيقى خلفية غامضة برمجياً
 def create_dark_ambient_audio(duration):
     sample_rate = 22050
     t = np.linspace(0, duration, int(sample_rate * duration), endpoint=False, dtype=np.float32)
@@ -194,14 +225,15 @@ def create_dark_ambient_audio(duration):
             0.3 * np.sin(2 * np.pi * 82.41 * t) +
             0.2 * np.sin(2 * np.pi * 110 * t))
     pulse = 0.7 + 0.3 * np.sin(2 * np.pi * 0.25 * t)
-    val = (0.04 * wave * pulse).astype(np.float32)
+    val = (0.045 * wave * pulse).astype(np.float32)
     stereo = np.column_stack((val, val))
     return AudioArrayClip(stereo, fps=sample_rate).set_duration(duration)
 
-# 8. المونتاج السينمائي المتنوع
-def build_video(scenes):
+# 8. المونتاج السينمائي بـ 4 حركات كاميرا مختلفة
+def build_video(scenes, ep_num):
     clips = []
-    last_valid_img = None
+    valid_images_pool = []
+    unique_count = 0
     
     for idx, scene in enumerate(scenes):
         print(f"Rendering scene {idx+1}/{len(scenes)}...")
@@ -211,37 +243,40 @@ def build_video(scenes):
         
         voice_ok = asyncio.run(generate_voice(scene["narration"], audio_path))
         if not voice_ok:
-            print(f"Skipping scene {idx+1} due to TTS failure.")
             continue
             
-        success = generate_anime_image(scene["image_prompt"], raw_img_path)
+        success = generate_anime_image(scene["image_prompt"], raw_img_path, idx)
         if success:
-            last_valid_img = raw_img_path
-        elif last_valid_img:
-            raw_img_path = last_valid_img
+            valid_images_pool.append(raw_img_path)
+            unique_count += 1
+        elif valid_images_pool:
+            raw_img_path = valid_images_pool[idx % len(valid_images_pool)]
         else:
             continue
             
-        apply_cinematic_overlay(raw_img_path, scene["narration"], final_img_path)
+        apply_anime_hud_overlay(raw_img_path, scene["narration"], idx, len(scenes), ep_num, final_img_path)
         
         audio_clip = AudioFileClip(audio_path)
         dur = audio_clip.duration + 0.25
         
-        motion_type = idx % 3
+        motion_type = idx % 4
         base_clip = ImageClip(final_img_path).set_duration(dur)
         
         if motion_type == 0:
-            video_clip = base_clip.resize(lambda t: 1.0 + 0.06 * (t / dur)).set_position("center")
+            video_clip = base_clip.resize(lambda t: 1.0 + 0.08 * (t / dur)).set_position("center")
         elif motion_type == 1:
-            video_clip = base_clip.resize(lambda t: 1.06 - 0.06 * (t / dur)).set_position("center")
+            video_clip = base_clip.resize(lambda t: 1.08 - 0.08 * (t / dur)).set_position("center")
+        elif motion_type == 2:
+            video_clip = base_clip.resize(1.10).set_position(lambda t: (int(-50 * (t / dur)), "center"))
         else:
-            video_clip = base_clip.resize(1.08).set_position(lambda t: (int(-40 * (t / dur)), "center"))
+            video_clip = base_clip.resize(1.10).set_position(lambda t: (int(-50 + 50 * (t / dur)), "center"))
             
-        video_clip = video_clip.set_audio(audio_clip).crossfadein(0.3)
+        video_clip = video_clip.set_audio(audio_clip).crossfadein(0.35)
         clips.append(video_clip)
-        time.sleep(1.5)
+        time.sleep(2.5)
         
-    concatenated = concatenate_videoclips(clips, method="compose", padding=-0.3)
+    print(f"Total unique images generated: {unique_count}/{len(scenes)}")
+    concatenated = concatenate_videoclips(clips, method="compose", padding=-0.35)
     total_dur = concatenated.duration
     bg_music = create_dark_ambient_audio(total_dur)
     final_audio = CompositeAudioClip([concatenated.audio, bg_music]).set_duration(total_dur)
@@ -287,15 +322,16 @@ if __name__ == "__main__":
     news = fetch_recent_disaster()
     print("Selected News:", news["title"])
     
+    ep_num = bible["episode_count"] + 1
     script_data = generate_full_episode(news, bible)
     print(f"Total scenes generated: {len(script_data['scenes'])}")
     
-    video_file = build_video(script_data["scenes"])
+    video_file = build_video(script_data["scenes"], ep_num)
     upload_to_youtube(video_file, script_data["youtube_title"], script_data["youtube_description"])
     
-    bible["episode_count"] += 1
+    bible["episode_count"] = ep_num
     bible["war_status"] = script_data["updated_war_status"]
-    bible["recent_episodes_summary"].append(f"Ep {bible['episode_count']}: {script_data['episode_summary']}")
+    bible["recent_episodes_summary"].append(f"Ep {ep_num}: {script_data['episode_summary']}")
     bible["recent_episodes_summary"] = bible["recent_episodes_summary"][-10:]
     
     with open(BIBLE_FILE, "w", encoding="utf-8") as f:
