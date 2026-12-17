@@ -1,0 +1,23 @@
+{
+  "series_title": "THE FRACTURE FILES",
+  "narrator": "The Archivist - an anonymous intelligence analyst broadcasting from a secure underground bunker.",
+  "visual_style": "Dark mystery sci-fi anime style, 90s modern aesthetic, high contrast, cinematic shadows, glowing tactical holograms, detailed background art, 16:9 widescreen",
+  "syndicates": {
+    "Aegis-Vortex Syndicate": "Extracts rare subterranean energy elements by staging industrial explosions and factory fires to cover their tracks.",
+    "Project Chronos-Gaia": "Manipulates tectonic plates and weather systems to trigger earthquakes and storms, aiming to reshape Earth and sabotage Aegis-Vortex sites.",
+    "The Sunken Atlas": "Protects an ancient underwater civilization; sinks ships and destroys coastal infrastructure to keep other syndicates away from submerged ruins.",
+    "The Silent Prism": "Controls global AI and data networks; disables security systems, leaks false data, and frames rival syndicates while studying human panic.",
+    "The Seventh Meridian": "Guardians of Earth's electromagnetic ley lines; triggers calculated counter-disasters to bleed off planetary pressure and prevent total extinction."
+  },
+  "episode_count": 0,
+  "war_status": {
+    "Aegis-Vortex Syndicate": "50%",
+    "Project Chronos-Gaia": "50%",
+    "The Sunken Atlas": "50%",
+    "The Silent Prism": "50%",
+    "The Seventh Meridian": "50%"
+  },
+  "recent_episodes_summary": [
+    "Series initialization: The five shadow syndicates have entered a silent cold war across the globe."
+  ]
+}
