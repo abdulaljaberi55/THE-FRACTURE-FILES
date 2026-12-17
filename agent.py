@@ -31,10 +31,11 @@ def fetch_recent_disaster():
         "ship sinking OR port explosion OR power grid outage"
     ]
     random.shuffle(queries)
+    base_news_url = "".join(["https://", "news.google.com", "/rss/search?q="])
 
     for q in queries:
         encoded_q = urllib.parse.quote(f"{q} when:1d")
-        rss_url = f"https://google.com{encoded_q}&hl=en-US&gl=US&ceid=US:en"
+        rss_url = f"{base_news_url}{encoded_q}&hl=en-US&gl=US&ceid=US:en"
         feed = feedparser.parse(rss_url)
         if feed.entries:
             entry = feed.entries[0]
@@ -108,7 +109,8 @@ async def generate_voice(text, output_path):
 def generate_anime_image(prompt, output_path):
     encoded_prompt = urllib.parse.quote(prompt)
     seed = random.randint(1, 999999)
-    url = f"https://pollinations.ai{encoded_prompt}?width=1280&height=720&seed={seed}&nologo=true&model=flux"
+    base_img_url = "".join(["https://", "image.pollinations.ai", "/prompt/"])
+    url = f"{base_img_url}{encoded_prompt}?width=1280&height=720&seed={seed}&nologo=true&model=flux"
     
     for attempt in range(3):
         try:
