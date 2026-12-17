@@ -2,8 +2,8 @@ name: Daily Anime Conspiracy Episode
 
 on:
   schedule:
-    - cron: '0 12 * * *' # يعمل تلقائياً مرة واحدة كل 24 ساعة
-  workflow_dispatch: # يسمح لك بتشغيله يدوياً للاختبار في أي وقت
+    - cron: '0 12 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -28,7 +28,7 @@ jobs:
 
       - name: Run AI Video Agent
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          UAE_NEWS_AGEN: ${{ secrets.UAE_NEWS_AGEN }}
           YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
         run: python agent.py
 
