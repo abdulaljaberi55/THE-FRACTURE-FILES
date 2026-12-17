@@ -59,10 +59,10 @@ def fetch_recent_disaster():
         "link": "Classified Archive"
     }
 
-# دالة مساعدة لاستدعاء Gemini مع التبديل التلقائي
+# دالة مساعدة لاستدعاء Gemini مع 8 محاولات وانتظار تصاعدي لتجاوز ضغط 503
 def call_gemini_json(prompt):
     models_to_try = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
-    for attempt in range(4):
+    for attempt in range(8):
         model_name = models_to_try[attempt % len(models_to_try)]
         try:
             response = client.models.generate_content(
@@ -72,63 +72,61 @@ def call_gemini_json(prompt):
             )
             return json.loads(response.text)
         except Exception as e:
-            print(f"Gemini ({model_name}) attempt {attempt+1} failed: {e}")
-            time.sleep(15)
-    raise RuntimeError("Gemini models temporarily unavailable.")
+            wait_sec = 15 + (attempt * 5)
+            print(f"Gemini ({model_name}) attempt {attempt+1}/8 busy, retrying in {wait_sec}s...")
+            time.sleep(wait_sec)
+    raise RuntimeError("Gemini models temporarily unavailable after 8 attempts.")
 
-# 3. توليد السيناريو على 4 فصول لضمان مدة +3.5 دقائق
+# 3. توليد السيناريو في طلبين فقط (44 مشهداً = +3.5 دقائق) لتقليل الضغط على API
 def generate_full_episode(news, bible):
     ep_num = bible["episode_count"] + 1
     
-    outline_prompt = f"""
+    print("Writing Part 1/2 (Metadata + First 22 Scenes)...")
+    part1_prompt = f"""
     You are the showrunner for "{bible['series_title']}".
     SYNDICATES: {json.dumps(bible['syndicates'])}
     WAR STATUS: {json.dumps(bible['war_status'])}
     RECENT SUMMARY: {bible['recent_episodes_summary'][-5:]}
-    TODAY'S NEWS: {news['title']} - {news['summary']}
+    TODAY'S REAL NEWS: {news['title']} - {news['summary']}
     
-    Create a 4-Act Episode Outline for Episode #{ep_num} connecting today's real disaster to the shadow war between the 5 syndicates.
+    Write PART 1 (Acts 1 & 2) of Episode #{ep_num}, connecting today's real disaster to the shadow war between the 5 syndicates.
+    Generate EXACTLY 22 scenes for Part 1. Each scene MUST have:
+    - "narration": 18 to 24 words of dramatic English narration by The Archivist.
+    - "image_prompt": Detailed anime visual prompt (no text in image), incorporating: "{bible['visual_style']}".
+    
     OUTPUT STRICTLY JSON:
     {{
       "youtube_title": "Episode {ep_num}: ...",
       "youtube_description": "Disclaimer: Fictional sci-fi conspiracy drama inspired by global news.\\n\\n...",
       "episode_summary": "1-sentence summary of this episode",
       "updated_war_status": {json.dumps(bible['war_status'])},
-      "acts": [
-        "Act 1: The Incident & Cover Story...",
-        "Act 2: Digital & Field Evidence...",
-        "Act 3: The Rival Syndicate Sabotage...",
-        "Act 4: Shifting Balance of Power & Cliffhanger..."
+      "scenes": [
+        {{"narration": "...", "image_prompt": "..."}}
       ]
     }}
     """
-    meta = call_gemini_json(outline_prompt)
-    all_scenes = []
+    meta = call_gemini_json(part1_prompt)
+    part1_scenes = meta.get("scenes", [])
+    time.sleep(5)
 
-    for act_idx, act_desc in enumerate(meta["acts"]):
-        print(f"Writing Act {act_idx+1}/4...")
-        act_prompt = f"""
-        Write Act {act_idx+1} for Episode #{ep_num} of "{bible['series_title']}".
-        ACT FOCUS: {act_desc}
-        STYLE: {bible['visual_style']}
-        
-        Generate EXACTLY 12 scenes for this act.
-        Each scene MUST have:
-        - "narration": 18 to 24 words of dramatic, gripping English narration by The Archivist.
-        - "image_prompt": Detailed anime visual prompt (no text in image), incorporating: "{bible['visual_style']}".
-        
-        OUTPUT STRICTLY JSON:
-        {{
-          "scenes": [
-            {{"narration": "...", "image_prompt": "..."}}
-          ]
-        }}
-        """
-        act_data = call_gemini_json(act_prompt)
-        all_scenes.extend(act_data.get("scenes", []))
-        time.sleep(3)
-
-    meta["scenes"] = all_scenes
+    print("Writing Part 2/2 (Next 22 Scenes + Climax)...")
+    last_narration = part1_scenes[-1]["narration"] if part1_scenes else news["title"]
+    part2_prompt = f"""
+    Continue Episode #{ep_num} of "{bible['series_title']}" right after this scene: "{last_narration}".
+    Write PART 2 (Acts 3 & 4: Rival Syndicate Sabotage & Cliffhanger).
+    Generate EXACTLY 22 scenes for Part 2. Each scene MUST have:
+    - "narration": 18 to 24 words of dramatic English narration by The Archivist.
+    - "image_prompt": Detailed anime visual prompt (no text in image), incorporating: "{bible['visual_style']}".
+    
+    OUTPUT STRICTLY JSON:
+    {{
+      "scenes": [
+        {{"narration": "...", "image_prompt": "..."}}
+      ]
+    }}
+    """
+    part2_data = call_gemini_json(part2_prompt)
+    meta["scenes"] = part1_scenes + part2_data.get("scenes", [])
     return meta
 
 # 4. توليد الصوت عبر Edge-TTS
