@@ -4,6 +4,12 @@ import time
 import asyncio
 import random
 import urllib.parse
+from PIL import Image
+
+# إصلاح توافق مكتبة Pillow الحديثة مع MoviePy
+if not hasattr(Image, 'ANTIALIAS'):
+    Image.ANTIALIAS = Image.Resampling.LANCZOS
+
 import feedparser
 import requests
 import edge_tts
@@ -30,7 +36,7 @@ def fetch_recent_disaster():
         "ship sinking OR port explosion OR power grid outage"
     ]
     random.shuffle(queries)
-    base_news_url = "".join(["https://", "news.google.com", "/rss/search?q="])
+    base_news_url = "".join(["https://", "https://google.com", "/rss/search?q="])
 
     for q in queries:
         encoded_q = urllib.parse.quote(f"{q} when:1d")
