@@ -4,7 +4,6 @@ import time
 import asyncio
 import random
 import urllib.parse
-from datetime import datetime, timedelta
 import feedparser
 import requests
 import edge_tts
@@ -93,12 +92,20 @@ def generate_episode_script(news, bible):
     }}
     """
     
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt,
-        config={"response_mime_type": "application/json"}
-    )
-    return json.loads(response.text)
+    for attempt in range(4):
+        try:
+            response = client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=prompt,
+                config={"response_mime_type": "application/json"}
+            )
+            return json.loads(response.text)
+        except Exception as e:
+            print(f"Gemini attempt {attempt+1} failed: {e}")
+            if attempt < 3:
+                time.sleep(15)
+            else:
+                raise
 
 # 4. توليد الصوت المجاني عبر Edge-TTS
 async def generate_voice(text, output_path):
