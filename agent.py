@@ -59,7 +59,7 @@ def fetch_recent_disaster():
         "link": "Classified Archive"
     }
 
-# دالة مساعدة لاستدعاء Gemini مع 8 محاولات وانتظار تصاعدي لتجاوز ضغط 503
+# دالة مساعدة لاستدعاء Gemini مع 8 محاولات لتجاوز ضغط 503
 def call_gemini_json(prompt):
     models_to_try = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
     for attempt in range(8):
@@ -71,7 +71,7 @@ def call_gemini_json(prompt):
                 config={"response_mime_type": "application/json"}
             )
             return json.loads(response.text)
-        except Exception as e:
+        except Exception:
             wait_sec = 15 + (attempt * 5)
             print(f"Gemini ({model_name}) attempt {attempt+1}/8 busy, retrying in {wait_sec}s...")
             time.sleep(wait_sec)
@@ -186,17 +186,17 @@ def apply_cinematic_overlay(img_path, subtitle_text, out_path):
     combined = Image.alpha_composite(img, overlay).convert("RGB")
     combined.save(out_path, quality=92)
 
-# 7. توليد موسيقى خلفية غامضة برمجياً
+# 7. توليد موسيقى خلفية غامضة برمجياً كمصفوفة NumPy صحيحة
 def create_dark_ambient_audio(duration):
-    sample_rate = 44100
-    def make_frame(t):
-        wave = (0.5 * np.sin(2 * np.pi * 55 * t) +
-                0.3 * np.sin(2 * np.pi * 82.41 * t) +
-                0.2 * np.sin(2 * np.pi * 110 * t))
-        pulse = 0.7 + 0.3 * np.sin(2 * np.pi * 0.25 * t)
-        val = 0.04 * wave * pulse
-        return np.column_stack((val, val))
-    return AudioArrayClip(make_frame, fps=sample_rate).set_duration(duration)
+    sample_rate = 22050
+    t = np.linspace(0, duration, int(sample_rate * duration), endpoint=False, dtype=np.float32)
+    wave = (0.5 * np.sin(2 * np.pi * 55 * t) +
+            0.3 * np.sin(2 * np.pi * 82.41 * t) +
+            0.2 * np.sin(2 * np.pi * 110 * t))
+    pulse = 0.7 + 0.3 * np.sin(2 * np.pi * 0.25 * t)
+    val = (0.04 * wave * pulse).astype(np.float32)
+    stereo = np.column_stack((val, val))
+    return AudioArrayClip(stereo, fps=sample_rate)
 
 # 8. المونتاج السينمائي المتنوع
 def build_video(scenes):
