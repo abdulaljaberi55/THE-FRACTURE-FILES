@@ -15,7 +15,7 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
 # 1. إعدادات المفاتيح والملفات
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
+GEMINI_API_KEY = os.environ.get("UAE_NEWS_AGEN")
 YOUTUBE_TOKEN_JSON = os.environ.get("YOUTUBE_TOKEN_JSON")
 BIBLE_FILE = "story_bible.json"
 TEMP_DIR = "temp_media"
@@ -31,7 +31,6 @@ def fetch_recent_disaster():
         "ship sinking OR port explosion OR power grid outage"
     ]
     random.shuffle(queries)
-    cutoff_time = datetime.utcnow() - timedelta(hours=24)
 
     for q in queries:
         encoded_q = urllib.parse.quote(f"{q} when:1d")
@@ -139,14 +138,13 @@ def build_video(scenes):
         audio_clip = AudioFileClip(audio_path)
         duration = audio_clip.duration + 0.2
         
-        # تطبيق حركة تقريب بطيئة (Zoom-in) لكسر الجمود
         img_clip = (ImageClip(img_path)
                     .set_duration(duration)
                     .resize(lambda t: 1 + 0.04 * (t / duration))
                     .set_position("center")
                     .set_audio(audio_clip))
         clips.append(img_clip)
-        time.sleep(1.5) # لتجنب الضغط على خادم الصور المجاني
+        time.sleep(1.5)
         
     final_video = concatenate_videoclips(clips, method="compose")
     output_video = "final_episode.mp4"
@@ -167,7 +165,7 @@ def upload_to_youtube(video_path, title, description):
             "title": title[:100],
             "description": description,
             "tags": ["anime", "conspiracy", "mystery", "sci-fi", "shadow war", "thriller"],
-            "categoryId": "24" # Entertainment
+            "categoryId": "24"
         },
         "status": {
             "privacyStatus": "public",
