@@ -1,0 +1,41 @@
+name: Daily Anime Conspiracy Episode
+
+on:
+  schedule:
+    - cron: '0 12 * * *' # يعمل تلقائياً مرة واحدة كل 24 ساعة
+  workflow_dispatch: # يسمح لك بتشغيله يدوياً للاختبار في أي وقت
+
+permissions:
+  contents: write
+
+jobs:
+  produce-and-upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install FFmpeg and dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+
+      - name: Run AI Video Agent
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+        run: python agent.py
+
+      - name: Update Story Bible Memory
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "Shadow Archivist Bot"
+          git add story_bible.json
+          git commit -m "Update story memory after new episode" || exit 0
+          git push
