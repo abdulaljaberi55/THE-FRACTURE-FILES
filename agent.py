@@ -55,7 +55,7 @@ def fetch_recent_disaster():
         "link": "Classified Archive"
     }
 
-# 3. توليد السيناريو والمشاهد عبر Gemini
+# 3. توليد السيناريو والمشاهد عبر Gemini مع التبديل التلقائي للنماذج عند الضغط
 def generate_episode_script(news, bible):
     ep_num = bible["episode_count"] + 1
     prompt = f"""
@@ -98,20 +98,28 @@ def generate_episode_script(news, bible):
     }}
     """
     
-    for attempt in range(4):
-        try:
-            response = client.models.generate_content(
-                model="gemini-3.5-flash-lite",
-                contents=prompt,
-                config={"response_mime_type": "application/json"}
-            )
-            return json.loads(response.text)
-        except Exception as e:
-            print(f"Gemini attempt {attempt+1} failed: {e}")
-            if attempt < 3:
-                time.sleep(15)
-            else:
-                raise
+    models_to_try = [
+        "gemini-2.5-flash",
+        "gemini-2.5-pro",
+        "gemini-3.5-flash-lite",
+        "gemini-2.0-flash"
+    ]
+    
+    for model_name in models_to_try:
+        for attempt in range(2):
+            try:
+                print(f"Trying model: {model_name} (attempt {attempt+1})...")
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config={"response_mime_type": "application/json"}
+                )
+                return json.loads(response.text)
+            except Exception as e:
+                print(f"Model {model_name} failed: {e}")
+                time.sleep(10)
+                
+    raise RuntimeError("All Gemini models are currently unavailable due to high demand.")
 
 # 4. توليد الصوت المجاني عبر Edge-TTS
 async def generate_voice(text, output_path):
