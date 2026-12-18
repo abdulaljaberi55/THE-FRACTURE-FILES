@@ -218,7 +218,7 @@ def create_custom_thumbnail(fallback_source_img, episode_title, ep_num):
         alpha = int(235 * (1 - (x / 760) ** 1.4))
         draw.line([(x, 0), (x, 720)], fill=(6, 10, 18, alpha))
         
-    # إطار نيون خارجي وزوايا تكتيكية
+    # إطار نيون خارجي
     draw.rectangle([(0, 0), (1280, 720)], outline=(0, 225, 255, 240), width=8)
     
     # شارة كبيرة وواضحة لرقم الحلقة ورقم الملف في أعلى اليسار
@@ -560,22 +560,25 @@ if __name__ == "__main__":
         thumb_file
     )
     
-    # 2. رفع مقطع YouTube Short وربطه برابط الحلقة الكاملة
+    # 2. رفع مقطع YouTube Short بشكل آمن دون تعطيل حفظ الذاكرة
     if short_video and main_id:
-        time.sleep(5)
-        main_link = "".join(["https://", "youtu.be/", main_id])
-        short_title = f"{script_data.get('short_title', 'The Shadow Conspiracy')} | Ep.{ep_num} #Shorts"
-        short_desc = (
-            f"Watch the full decoded intelligence file here: {main_link}\n\n"
-            f"📰 Based on: {news['title']} ({news['date']})\n"
-            f"#Shorts #Anime #Conspiracy #SciFi #Mystery #TheFractureFiles"
-        )
-        upload_to_youtube(
-            short_video,
-            short_title,
-            short_desc,
-            ["Shorts", "anime", "conspiracy", "mystery", "sci-fi"]
-        )
+        try:
+            time.sleep(5)
+            main_link = "".join(["https://", "youtu.be/", main_id])
+            short_title = f"{script_data.get('short_title', 'The Shadow Conspiracy')} | Ep.{ep_num} #Shorts"
+            short_desc = (
+                f"Watch the full decoded intelligence file here: {main_link}\n\n"
+                f"📰 Based on: {news['title']} ({news['date']})\n"
+                f"#Shorts #Anime #Conspiracy #SciFi #Mystery #TheFractureFiles"
+            )
+            upload_to_youtube(
+                short_video,
+                short_title,
+                short_desc,
+                ["Shorts", "anime", "conspiracy", "mystery", "sci-fi"]
+            )
+        except Exception as e:
+            print(f"Short upload skipped due to daily limit: {e}")
     
     bible["episode_count"] = ep_num
     bible["war_status"] = script_data["updated_war_status"]
