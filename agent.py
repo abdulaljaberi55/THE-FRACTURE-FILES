@@ -102,11 +102,13 @@ def generate_full_episode(news, bible):
     
     Also provide:
     - "thumbnail_hook": 3 to 4 uppercase words for the YouTube thumbnail (e.g. "NOT AN ACCIDENT", "SHADOW WAR ESCALATES").
-    - "shadow_vision": A compelling 2-paragraph intelligence briefing explaining "What Happened in the Shadows" behind today's news event (which syndicate initiated it and who sabotaged it).
+    - "short_title": Catchy 5-word title for the YouTube Short teaser (e.g. "The Secret Behind Today's Disaster").
+    - "shadow_vision": A compelling 2-paragraph intelligence briefing explaining "What Happened in the Shadows" behind today's news event.
     
     OUTPUT STRICTLY JSON:
     {{
       "youtube_title": "Episode {ep_num}: ...",
+      "short_title": "...",
       "thumbnail_hook": "...",
       "shadow_vision": "...",
       "episode_summary": "1-sentence summary of this episode",
@@ -140,6 +142,7 @@ def generate_full_episode(news, bible):
     part2_data = call_gemini_json(part2_prompt)
     meta["scenes"] = part1_scenes + part2_data.get("scenes", [])
     return meta
+
 # 4. توليد الصوت المتنوع
 async def generate_voice(text, output_path, speaker="archivist"):
     if speaker == "analyst":
@@ -186,23 +189,18 @@ def generate_anime_image(prompt, output_path, scene_idx):
             pass
         time.sleep(2)
     return False
-
-# 6. تصميم الصورة المصغرة (Thumbnail) من أنظف لقطة في الحلقة لضمان عملها 100%
+# 6. تصميم الصورة المصغرة (Thumbnail) من أنظف لقطة في الحلقة
 def create_custom_thumbnail(clean_source_img, hook_text, ep_num):
     final_thumb = "episode_thumbnail.jpg"
     if not clean_source_img or not os.path.exists(clean_source_img):
-        print("No valid source image found for thumbnail.")
         return None
         
     img = Image.open(clean_source_img).convert("RGBA").resize((1280, 720))
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     
-    # تظليل سفلي وإطار متوهج
     draw.rectangle([(0, 490), (1280, 720)], fill=(5, 8, 15, 225))
     draw.rectangle([(0, 0), (1280, 720)], outline=(0, 220, 255, 240), width=10)
-    
-    # شارة حمراء علوية
     draw.rectangle([(35, 35), (450, 100)], fill=(215, 25, 45, 245))
     
     try:
@@ -220,10 +218,9 @@ def create_custom_thumbnail(clean_source_img, hook_text, ep_num):
     
     combined = Image.alpha_composite(img, overlay).convert("RGB")
     combined.save(final_thumb, quality=95)
-    print("Thumbnail file created locally:", final_thumb)
     return final_thumb
 
-# 7. إضافة واجهة استخباراتية (Anime HUD) + ترجمة سينمائية
+# 7. إضافة واجهة استخباراتية (Anime HUD) للحلقة الرئيسية (16:9)
 def apply_anime_hud_overlay(img_path, subtitle_text, speaker, scene_idx, total_scenes, ep_num, out_path):
     img = Image.open(img_path).convert("RGBA").resize((1280, 720))
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
@@ -269,7 +266,48 @@ def apply_anime_hud_overlay(img_path, subtitle_text, speaker, scene_idx, total_s
     
     combined = Image.alpha_composite(img, overlay).convert("RGB")
     combined.save(out_path, quality=92)
-# 8. توليد موسيقى خلفية غامضة برمجياً
+
+# 8. تجهيز صورة طولية (1080x1920) لمقطع YouTube Shorts مع ترجمة كبيرة في المنتصف
+def apply_vertical_short_overlay(img_path, subtitle_text, ep_num, out_path):
+    img = Image.open(img_path).convert("RGBA")
+    target_w, target_h = 1080, 1920
+    scale = target_h / img.height
+    new_w = int(img.width * scale)
+    img_resized = img.resize((new_w, target_h))
+    left = (new_w - target_w) // 2
+    img_cropped = img_resized.crop((left, 0, left + target_w, target_h))
+    
+    overlay = Image.new("RGBA", (target_w, target_h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    
+    draw.rectangle([(0, 0), (target_w, 220)], fill=(5, 10, 18, 210))
+    draw.rectangle([(40, 1180), (target_w - 40, 1480)], fill=(5, 10, 18, 200))
+    draw.rectangle([(0, 1700), (target_w, target_h)], fill=(5, 10, 18, 220))
+    
+    try:
+        font_top = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 34)
+        font_sub = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 44)
+        font_cta = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 32)
+    except Exception:
+        font_top = font_sub = font_cta = ImageFont.load_default()
+        
+    draw.text((540, 130), f"THE FRACTURE FILES // EP.{ep_num:03d}", fill=(0, 225, 255, 255), font=font_top, anchor="mm")
+    
+    words = subtitle_text.split()
+    chunk = max(1, (len(words) + 2) // 3)
+    lines = [" ".join(words[i:i+chunk]) for i in range(0, len(words), chunk)][:3]
+    
+    y_pos = 1245
+    for i, line in enumerate(lines):
+        color = (0, 230, 255, 255) if i == 1 else (255, 255, 255, 255)
+        draw.text((540, y_pos), line, fill=color, font=font_sub, anchor="mm")
+        y_pos += 75
+        
+    draw.text((540, 1765), "FULL FILE ON CHANNEL ▲", fill=(255, 85, 105, 255), font=font_cta, anchor="mm")
+    
+    combined = Image.alpha_composite(img_cropped, overlay).convert("RGB")
+    combined.save(out_path, quality=92)
+# 9. توليد موسيقى خلفية غامضة برمجياً
 def create_dark_ambient_audio(duration):
     sample_rate = 22050
     t = np.linspace(0, duration, int(sample_rate * duration), endpoint=False, dtype=np.float32)
@@ -286,10 +324,11 @@ def format_timestamp(seconds):
     secs = int(seconds % 60)
     return f"{mins:02d}:{secs:02d}"
 
-# 9. المونتاج السينمائي + حفظ أفضل صورة خام للغلاف
-def build_video(scenes, ep_num):
+# 10. المونتاج السينمائي للحلقة الرئيسية + تجهيز بيانات الشورتس
+def build_videos(scenes, ep_num):
     clips = []
     valid_images_pool = []
+    short_candidates = []
     unique_count = 0
     current_time = 0.0
     chapters = ["00:00 The Incident & Cover Story"]
@@ -313,6 +352,13 @@ def build_video(scenes, ep_num):
             raw_img_path = valid_images_pool[idx % len(valid_images_pool)]
         else:
             continue
+            
+        short_candidates.append({
+            "idx": idx,
+            "raw_img": raw_img_path,
+            "audio": audio_path,
+            "narration": scene["narration"]
+        })
             
         if idx == 7:
             chapters.append(f"{format_timestamp(current_time)} Intercepted Intel & Clues")
@@ -352,14 +398,40 @@ def build_video(scenes, ep_num):
     
     output_video = "final_episode.mp4"
     final_video.write_videofile(output_video, fps=24, codec="libx264", audio_codec="aac", threads=4)
+    
+    short_output = None
+    if len(short_candidates) >= 6:
+        print("Building 9:16 YouTube Short teaser...")
+        selected_for_short = short_candidates[:3] + short_candidates[-3:]
+        short_clips = []
+        for s_idx, item in enumerate(selected_for_short):
+            v_img_path = os.path.join(TEMP_DIR, f"short_img_{s_idx}.jpg")
+            apply_vertical_short_overlay(item["raw_img"], item["narration"], ep_num, v_img_path)
+            s_audio = AudioFileClip(item["audio"])
+            s_dur = s_audio.duration + 0.15
+            s_clip = (ImageClip(v_img_path)
+                      .set_duration(s_dur)
+                      .resize(lambda t: 1.0 + 0.06 * (t / s_dur))
+                      .set_position("center")
+                      .set_audio(s_audio))
+            short_clips.append(s_clip)
+            
+        short_concat = concatenate_videoclips(short_clips, method="compose")
+        s_total = short_concat.duration
+        s_music = create_dark_ambient_audio(s_total)
+        s_final_audio = CompositeAudioClip([short_concat.audio, s_music]).set_duration(s_total)
+        s_final_video = short_concat.set_audio(s_final_audio).set_duration(s_total)
+        
+        short_output = "final_short.mp4"
+        s_final_video.write_videofile(short_output, fps=24, codec="libx264", audio_codec="aac", threads=4)
+        
     best_raw_img = valid_images_pool[len(valid_images_pool)//2] if valid_images_pool else None
-    return output_video, "\n".join(chapters), best_raw_img
+    return output_video, short_output, "\n".join(chapters), best_raw_img
 
-# 10. الرفع التلقائي للفيديو + تركيب الصورة المصغرة على يوتيوب
-def upload_to_youtube(video_path, title, description, thumb_path=None):
-    if not YOUTUBE_TOKEN_JSON:
-        print("YouTube token missing.")
-        return
+# 11. الرفع التلقائي على يوتيوب
+def upload_to_youtube(video_path, title, description, tags, thumb_path=None):
+    if not YOUTUBE_TOKEN_JSON or not video_path or not os.path.exists(video_path):
+        return None
     creds_data = json.loads(YOUTUBE_TOKEN_JSON)
     creds = Credentials.from_authorized_user_info(creds_data)
     youtube = build("youtube", "v3", credentials=creds)
@@ -368,7 +440,7 @@ def upload_to_youtube(video_path, title, description, thumb_path=None):
         "snippet": {
             "title": title[:100],
             "description": description,
-            "tags": ["anime", "conspiracy", "mystery", "sci-fi", "shadow war", "thriller"],
+            "tags": tags,
             "categoryId": "24"
         },
         "status": {
@@ -382,7 +454,7 @@ def upload_to_youtube(video_path, title, description, thumb_path=None):
     request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
     response = request.execute()
     video_id = response.get("id")
-    print(f"Uploaded video successfully! Video ID: {video_id}")
+    print(f"Uploaded successfully! Video ID: {video_id}")
     
     if thumb_path and os.path.exists(thumb_path) and video_id:
         try:
@@ -390,9 +462,10 @@ def upload_to_youtube(video_path, title, description, thumb_path=None):
                 videoId=video_id,
                 media_body=MediaFileUpload(thumb_path, mimetype="image/jpeg")
             ).execute()
-            print("Custom thumbnail uploaded and applied successfully!")
+            print("Custom thumbnail uploaded successfully!")
         except Exception as e:
-            print(f"Thumbnail upload failed (Verify phone in YouTube Studio > Feature Eligibility): {e}")
+            print(f"Thumbnail upload note: {e}")
+    return video_id
 
 # التشغيل الرئيسي
 if __name__ == "__main__":
@@ -406,7 +479,7 @@ if __name__ == "__main__":
     script_data = generate_full_episode(news, bible)
     print(f"Total scenes generated: {len(script_data['scenes'])}")
     
-    video_file, chapters_text, best_raw_img = build_video(script_data["scenes"], ep_num)
+    main_video, short_video, chapters_text, best_raw_img = build_videos(script_data["scenes"], ep_num)
     
     thumb_file = create_custom_thumbnail(
         best_raw_img,
@@ -425,7 +498,31 @@ if __name__ == "__main__":
         f"{chapters_text}"
     )
     
-    upload_to_youtube(video_file, script_data["youtube_title"], full_description, thumb_file)
+    # 1. رفع الحلقة الرئيسية
+    main_id = upload_to_youtube(
+        main_video,
+        script_data["youtube_title"],
+        full_description,
+        ["anime", "conspiracy", "mystery", "sci-fi", "shadow war", "thriller"],
+        thumb_file
+    )
+    
+    # 2. رفع مقطع YouTube Short وربطه برابط الحلقة الكاملة
+    if short_video and main_id:
+        time.sleep(5)
+        main_link = "".join(["https://", "youtu.be/", main_id])
+        short_title = f"{script_data.get('short_title', 'The Shadow Conspiracy')} | Ep.{ep_num} #Shorts"
+        short_desc = (
+            f"Watch the full decoded intelligence file here: {main_link}\n\n"
+            f"📰 Based on: {news['title']} ({news['date']})\n"
+            f"#Shorts #Anime #Conspiracy #SciFi #Mystery #TheFractureFiles"
+        )
+        upload_to_youtube(
+            short_video,
+            short_title,
+            short_desc,
+            ["Shorts", "anime", "conspiracy", "mystery", "sci-fi"]
+        )
     
     bible["episode_count"] = ep_num
     bible["war_status"] = script_data["updated_war_status"]
