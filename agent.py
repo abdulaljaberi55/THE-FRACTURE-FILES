@@ -77,11 +77,11 @@ def call_gemini_json(prompt):
             time.sleep(wait_sec)
     raise RuntimeError("Gemini models temporarily unavailable.")
 
-# 3. توليد السيناريو في جزأين (28 مشهداً = مدة دقيقتين تقريباً)
+# 3. توليد السيناريو + بيانات الصورة المصغرة + تنويع الشخصيات (28 مشهداً = دقيقتين)
 def generate_full_episode(news, bible):
     ep_num = bible["episode_count"] + 1
     
-    print("Writing Part 1/2 (Metadata + First 14 Scenes)...")
+    print("Writing Part 1/2 (Metadata, Thumbnail Hook + First 14 Scenes)...")
     part1_prompt = f"""
     You are the showrunner for "{bible['series_title']}".
     SYNDICATES: {json.dumps(bible['syndicates'])}
@@ -91,17 +91,24 @@ def generate_full_episode(news, bible):
     
     Write PART 1 (The Incident & Clues) of Episode #{ep_num}, connecting today's real disaster to the shadow war between the 5 syndicates.
     Generate EXACTLY 14 scenes for Part 1. Each scene MUST have:
-    - "narration": 15 to 19 words of punchy, dramatic English narration by The Archivist.
+    - "speaker": Either "archivist" (main male narrator) or "analyst" (female intelligence officer reading intercepted data, use for 3-4 scenes).
+    - "narration": 15 to 19 words of punchy, dramatic English narration.
     - "image_prompt": Concise, vivid anime scene description (maximum 25 words, NO text in image), dark sci-fi anime style, cinematic lighting.
+    
+    Also provide:
+    - "thumbnail_hook": 3 to 4 uppercase words for the YouTube thumbnail (e.g. "NOT AN ACCIDENT", "THE SHADOW STRIKES").
+    - "thumbnail_prompt": Epic, high-contrast anime poster scene representing this disaster and shadow conspiracy (NO text in image).
     
     OUTPUT STRICTLY JSON:
     {{
       "youtube_title": "Episode {ep_num}: ...",
       "youtube_description": "Disclaimer: Fictional sci-fi conspiracy drama inspired by global news.\\n\\n...",
+      "thumbnail_hook": "...",
+      "thumbnail_prompt": "...",
       "episode_summary": "1-sentence summary of this episode",
       "updated_war_status": {json.dumps(bible['war_status'])},
       "scenes": [
-        {{"narration": "...", "image_prompt": "..."}}
+        {{"speaker": "archivist", "narration": "...", "image_prompt": "..."}}
       ]
     }}
     """
@@ -115,23 +122,27 @@ def generate_full_episode(news, bible):
     Continue Episode #{ep_num} of "{bible['series_title']}" right after: "{last_narration}".
     Write PART 2 (Rival Syndicate Sabotage & Cliffhanger).
     Generate EXACTLY 14 scenes for Part 2. Each scene MUST have:
-    - "narration": 15 to 19 words of punchy, dramatic English narration by The Archivist.
+    - "speaker": Either "archivist" or "analyst" (use "analyst" for 3-4 intercepted data scenes).
+    - "narration": 15 to 19 words of punchy, dramatic English narration.
     - "image_prompt": Concise, vivid anime scene description (maximum 25 words, NO text in image), dark sci-fi anime style, cinematic lighting.
     
     OUTPUT STRICTLY JSON:
     {{
       "scenes": [
-        {{"narration": "...", "image_prompt": "..."}}
+        {{"speaker": "archivist", "narration": "...", "image_prompt": "..."}}
       ]
     }}
     """
     part2_data = call_gemini_json(part2_prompt)
     meta["scenes"] = part1_scenes + part2_data.get("scenes", [])
     return meta
-
-# 4. توليد الصوت عبر Edge-TTS
-async def generate_voice(text, output_path):
-    voices = ["en-US-ChristopherNeural", "en-US-GuyNeural"]
+# 4. توليد الصوت المتنوع (الراوي الرئيسي + المحللة الاستخباراتية)
+async def generate_voice(text, output_path, speaker="archivist"):
+    if speaker == "analyst":
+        voices = ["en-US-AriaNeural", "en-US-JennyNeural"]
+    else:
+        voices = ["en-US-ChristopherNeural", "en-US-GuyNeural"]
+        
     for attempt in range(5):
         voice = voices[attempt % len(voices)]
         try:
@@ -145,7 +156,7 @@ async def generate_voice(text, output_path):
 
 # 5. توليد صور الأنمي من مصادر متعددة
 def generate_anime_image(prompt, output_path, scene_idx):
-    clean_prompt = f"dark sci-fi anime key visual, {prompt}, detailed background, moody lighting, 4k"
+    clean_prompt = f"dark sci-fi anime key visual, {prompt}, detailed background, moody lighting, high contrast, 4k"
     encoded_prompt = urllib.parse.quote(clean_prompt[:350])
     seed = random.randint(1, 9999999)
     
@@ -171,8 +182,44 @@ def generate_anime_image(prompt, output_path, scene_idx):
             pass
         time.sleep(2)
     return False
-# 6. إضافة واجهة استخباراتية (Anime HUD) + خطوط مسح + ترجمة سينمائية
-def apply_anime_hud_overlay(img_path, subtitle_text, scene_idx, total_scenes, ep_num, out_path):
+
+# 6. تصميم الصورة المصغرة (Thumbnail) تلقائياً
+def create_custom_thumbnail(thumb_prompt, hook_text, ep_num, fallback_img):
+    raw_thumb = os.path.join(TEMP_DIR, "raw_thumb.jpg")
+    final_thumb = "episode_thumbnail.jpg"
+    
+    ok = generate_anime_image(thumb_prompt, raw_thumb, 99)
+    source_path = raw_thumb if ok else fallback_img
+    if not source_path or not os.path.exists(source_path):
+        return None
+        
+    img = Image.open(source_path).convert("RGBA").resize((1280, 720))
+    overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    
+    draw.rectangle([(0, 510), (1280, 720)], fill=(5, 8, 15, 215))
+    draw.rectangle([(0, 0), (1280, 720)], outline=(0, 220, 255, 220), width=8)
+    draw.rectangle([(35, 35), (420, 95)], fill=(210, 25, 45, 240))
+    
+    try:
+        font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 28)
+        font_hook = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 68)
+    except Exception:
+        font_badge = ImageFont.load_default()
+        font_hook = ImageFont.load_default()
+        
+    draw.text((227, 65), f"FILE #{ep_num:03d} // CLASSIFIED", fill=(255, 255, 255, 255), font=font_badge, anchor="mm")
+    
+    clean_hook = hook_text.upper()[:28]
+    draw.text((644, 619), clean_hook, fill=(0, 0, 0, 255), font=font_hook, anchor="mm")
+    draw.text((640, 615), clean_hook, fill=(0, 230, 255, 255), font=font_hook, anchor="mm")
+    
+    combined = Image.alpha_composite(img, overlay).convert("RGB")
+    combined.save(final_thumb, quality=95)
+    return final_thumb
+
+# 7. إضافة واجهة استخباراتية (Anime HUD) + تمييز المتحدث + ترجمة سينمائية
+def apply_anime_hud_overlay(img_path, subtitle_text, speaker, scene_idx, total_scenes, ep_num, out_path):
     img = Image.open(img_path).convert("RGBA").resize((1280, 720))
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
@@ -183,11 +230,11 @@ def apply_anime_hud_overlay(img_path, subtitle_text, scene_idx, total_scenes, ep
     draw.rectangle([(0, 0), (1280, 48)], fill=(5, 10, 18, 230))
     draw.rectangle([(0, 608), (1280, 720)], fill=(5, 10, 18, 225))
     
-    cyan = (0, 220, 255, 180)
-    draw.line([(20, 60), (70, 60)], fill=cyan, width=2)
-    draw.line([(20, 60), (20, 110)], fill=cyan, width=2)
-    draw.line([(1210, 60), (1260, 60)], fill=cyan, width=2)
-    draw.line([(1260, 60), (1260, 110)], fill=cyan, width=2)
+    accent = (255, 180, 0, 200) if speaker == "analyst" else (0, 220, 255, 180)
+    draw.line([(20, 60), (70, 60)], fill=accent, width=2)
+    draw.line([(20, 60), (20, 110)], fill=accent, width=2)
+    draw.line([(1210, 60), (1260, 60)], fill=accent, width=2)
+    draw.line([(1260, 60), (1260, 110)], fill=accent, width=2)
     
     try:
         font_sub = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 25)
@@ -196,28 +243,28 @@ def apply_anime_hud_overlay(img_path, subtitle_text, scene_idx, total_scenes, ep
         font_sub = ImageFont.load_default()
         font_hud = ImageFont.load_default()
         
+    source_tag = "INTEL ANALYST // INTERCEPT" if speaker == "analyst" else "THE ARCHIVIST // MAIN FEED"
     hud_left = f"ARCHIVE // FILE #{ep_num:03d}  |  NODE {scene_idx+1:02d}/{total_scenes:02d}"
-    hud_right = "STATUS: CLASSIFIED // ENCRYPTED STREAM"
     draw.text((30, 24), hud_left, fill=(0, 220, 255, 230), font=font_hud, anchor="lm")
-    draw.text((1250, 24), hud_right, fill=(255, 75, 95, 230), font=font_hud, anchor="rm")
+    draw.text((1250, 24), source_tag, fill=accent, font=font_hud, anchor="rm")
     
     for b in range(14):
         bar_h = random.randint(6, 26)
         bx = 40 + (b * 8)
-        draw.rectangle([(bx, 595 - bar_h), (bx + 4, 595)], fill=(0, 220, 255, 160))
+        draw.rectangle([(bx, 595 - bar_h), (bx + 4, 595)], fill=accent)
     
     words = subtitle_text.split()
     mid = len(words) // 2
     line1 = " ".join(words[:mid])
     line2 = " ".join(words[mid:])
     
+    sub_color = (255, 210, 90, 255) if speaker == "analyst" else (0, 225, 255, 255)
     draw.text((640, 642), line1, fill=(245, 248, 255, 255), font=font_sub, anchor="mm")
-    draw.text((640, 678), line2, fill=(0, 225, 255, 255), font=font_sub, anchor="mm")
+    draw.text((640, 678), line2, fill=sub_color, font=font_sub, anchor="mm")
     
     combined = Image.alpha_composite(img, overlay).convert("RGB")
     combined.save(out_path, quality=92)
-
-# 7. توليد موسيقى خلفية غامضة برمجياً
+# 8. توليد موسيقى خلفية غامضة برمجياً
 def create_dark_ambient_audio(duration):
     sample_rate = 22050
     t = np.linspace(0, duration, int(sample_rate * duration), endpoint=False, dtype=np.float32)
@@ -229,19 +276,27 @@ def create_dark_ambient_audio(duration):
     stereo = np.column_stack((val, val))
     return AudioArrayClip(stereo, fps=sample_rate).set_duration(duration)
 
-# 8. المونتاج السينمائي بـ 4 حركات كاميرا مختلفة
+def format_timestamp(seconds):
+    mins = int(seconds // 60)
+    secs = int(seconds % 60)
+    return f"{mins:02d}:{secs:02d}"
+
+# 9. المونتاج السينمائي + حساب توقيت الفصول التلقائي
 def build_video(scenes, ep_num):
     clips = []
     valid_images_pool = []
     unique_count = 0
+    current_time = 0.0
+    chapters = ["00:00 The Incident & Cover Story"]
     
     for idx, scene in enumerate(scenes):
         print(f"Rendering scene {idx+1}/{len(scenes)}...")
+        speaker = scene.get("speaker", "archivist")
         audio_path = os.path.join(TEMP_DIR, f"audio_{idx}.mp3")
         raw_img_path = os.path.join(TEMP_DIR, f"raw_{idx}.jpg")
         final_img_path = os.path.join(TEMP_DIR, f"final_{idx}.jpg")
         
-        voice_ok = asyncio.run(generate_voice(scene["narration"], audio_path))
+        voice_ok = asyncio.run(generate_voice(scene["narration"], audio_path, speaker))
         if not voice_ok:
             continue
             
@@ -254,10 +309,18 @@ def build_video(scenes, ep_num):
         else:
             continue
             
-        apply_anime_hud_overlay(raw_img_path, scene["narration"], idx, len(scenes), ep_num, final_img_path)
+        if idx == 7:
+            chapters.append(f"{format_timestamp(current_time)} Intercepted Intel & Clues")
+        elif idx == 14:
+            chapters.append(f"{format_timestamp(current_time)} Rival Syndicate Sabotage")
+        elif idx == 22:
+            chapters.append(f"{format_timestamp(current_time)} Shadow War Balance Update")
+            
+        apply_anime_hud_overlay(raw_img_path, scene["narration"], speaker, idx, len(scenes), ep_num, final_img_path)
         
         audio_clip = AudioFileClip(audio_path)
         dur = audio_clip.duration + 0.25
+        current_time += max(0.1, dur - 0.35)
         
         motion_type = idx % 4
         base_clip = ImageClip(final_img_path).set_duration(dur)
@@ -273,7 +336,7 @@ def build_video(scenes, ep_num):
             
         video_clip = video_clip.set_audio(audio_clip).crossfadein(0.35)
         clips.append(video_clip)
-        time.sleep(2.5)
+        time.sleep(2.2)
         
     print(f"Total unique images generated: {unique_count}/{len(scenes)}")
     concatenated = concatenate_videoclips(clips, method="compose", padding=-0.35)
@@ -284,10 +347,11 @@ def build_video(scenes, ep_num):
     
     output_video = "final_episode.mp4"
     final_video.write_videofile(output_video, fps=24, codec="libx264", audio_codec="aac", threads=4)
-    return output_video
+    first_img = valid_images_pool[0] if valid_images_pool else None
+    return output_video, "\n".join(chapters), first_img
 
-# 9. الرفع التلقائي على يوتيوب
-def upload_to_youtube(video_path, title, description):
+# 10. الرفع التلقائي للفيديو + تركيب الصورة المصغرة على يوتيوب
+def upload_to_youtube(video_path, title, description, thumb_path=None):
     if not YOUTUBE_TOKEN_JSON:
         print("YouTube token missing.")
         return
@@ -312,7 +376,18 @@ def upload_to_youtube(video_path, title, description):
     media = MediaFileUpload(video_path, chunksize=-1, resumable=True)
     request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
     response = request.execute()
-    print(f"Uploaded successfully! Video ID: {response.get('id')}")
+    video_id = response.get("id")
+    print(f"Uploaded video successfully! Video ID: {video_id}")
+    
+    if thumb_path and os.path.exists(thumb_path) and video_id:
+        try:
+            youtube.thumbnails().set(
+                videoId=video_id,
+                media_body=MediaFileUpload(thumb_path, mimetype="image/jpeg")
+            ).execute()
+            print("Custom thumbnail uploaded successfully!")
+        except Exception as e:
+            print(f"Thumbnail upload note (verify phone in YouTube Studio if needed): {e}")
 
 # التشغيل الرئيسي
 if __name__ == "__main__":
@@ -326,8 +401,17 @@ if __name__ == "__main__":
     script_data = generate_full_episode(news, bible)
     print(f"Total scenes generated: {len(script_data['scenes'])}")
     
-    video_file = build_video(script_data["scenes"], ep_num)
-    upload_to_youtube(video_file, script_data["youtube_title"], script_data["youtube_description"])
+    video_file, chapters_text, fallback_img = build_video(script_data["scenes"], ep_num)
+    
+    thumb_file = create_custom_thumbnail(
+        script_data.get("thumbnail_prompt", news["title"]),
+        script_data.get("thumbnail_hook", "SHADOW WAR"),
+        ep_num,
+        fallback_img
+    )
+    
+    full_description = f"{script_data['youtube_description']}\n\nCHAPTERS:\n{chapters_text}"
+    upload_to_youtube(video_file, script_data["youtube_title"], full_description, thumb_file)
     
     bible["episode_count"] = ep_num
     bible["war_status"] = script_data["updated_war_status"]
