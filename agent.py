@@ -82,7 +82,7 @@ def call_gemini_json(prompt):
             time.sleep(wait_sec)
     raise RuntimeError("Gemini models temporarily unavailable.")
 
-# 3. توليد السيناريو + تحليل ما حدث في الخفاء + بيانات الصورة المصغرة
+# 3. توليد السيناريو + تحليل ما حدث في الخفاء
 def generate_full_episode(news, bible):
     ep_num = bible["episode_count"] + 1
     
@@ -101,15 +101,14 @@ def generate_full_episode(news, bible):
     - "image_prompt": Concise, vivid anime scene description (maximum 25 words, NO text in image), dark sci-fi anime style, cinematic lighting.
     
     Also provide:
-    - "thumbnail_hook": 2 to 3 bold uppercase words for the YouTube thumbnail (e.g. "NOT AN ACCIDENT", "SECRET ATTACK", "THEY DID THIS").
-    - "short_title": Catchy 5-word title for the YouTube Short teaser (e.g. "The Secret Behind Today's Disaster").
+    - "youtube_title": Dramatic episode title formatted as "Episode {ep_num}: [Short Punchy 4-6 Word Title]".
+    - "short_title": Catchy 5-word title for the YouTube Short teaser.
     - "shadow_vision": A compelling 2-paragraph intelligence briefing explaining "What Happened in the Shadows" behind today's news event.
     
     OUTPUT STRICTLY JSON:
     {{
       "youtube_title": "Episode {ep_num}: ...",
       "short_title": "...",
-      "thumbnail_hook": "...",
       "shadow_vision": "...",
       "episode_summary": "1-sentence summary of this episode",
       "updated_war_status": {json.dumps(bible['war_status'])},
@@ -164,7 +163,7 @@ async def generate_voice(text, output_path, speaker="archivist"):
 # 5. توليد صور الأنمي من مصادر متعددة
 def generate_anime_image(prompt, output_path, scene_idx):
     clean_prompt = f"dark sci-fi anime key visual, {prompt}, detailed background, moody lighting, high contrast, 4k"
-    encoded_prompt = urllib.parse.quote(clean_prompt[:350])
+    encoded_prompt = urllib.parse.quote(clean_prompt[:380])
     seed = random.randint(1, 9999999)
     
     base_pollinations = "".join(["https://", "image.pollinations.ai", "/prompt/"])
@@ -189,53 +188,87 @@ def generate_anime_image(prompt, output_path, scene_idx):
             pass
         time.sleep(2)
     return False
-# 6. تصميم صورة مصغرة احترافية (High-CTR YouTube Poster Style)
-def create_custom_thumbnail(clean_source_img, hook_text, ep_num):
+# 6. تصميم الصورة المصغرة (الشخصية الغامضة + رموز المنظمات الخمس + رقم الملف + عنوان الحلقة)
+def create_custom_thumbnail(fallback_source_img, episode_title, ep_num):
     final_thumb = "episode_thumbnail.jpg"
-    if not clean_source_img or not os.path.exists(clean_source_img):
+    custom_art_path = os.path.join(TEMP_DIR, "thumb_archivist_art.jpg")
+    
+    # توليد صورة مخصصة للشخصية الغامضة مع رموز المنظمات الخمس على يمين الكادر
+    archivist_prompt = (
+        "mysterious hooded cybernetic anime investigator standing on the right side in a dark command room, "
+        "surrounded by five glowing geometric syndicate emblems in cyan, crimson, amber, emerald, and violet, "
+        "empty dark shadowy space on the left side, 90s modern sci-fi anime poster, masterpiece, no text"
+    )
+    art_ok = generate_anime_image(archivist_prompt, custom_art_path, 77)
+    source_img = custom_art_path if art_ok else fallback_source_img
+    
+    if not source_img or not os.path.exists(source_img):
         return None
         
-    img = Image.open(clean_source_img).convert("RGB").resize((1280, 720))
-    # تعزيز التباين والألوان لتبرز الصورة في صفحة يوتيوب
-    img = ImageEnhance.Contrast(img).enhance(1.25)
-    img = ImageEnhance.Color(img).enhance(1.30)
+    img = Image.open(source_img).convert("RGB").resize((1280, 720))
+    img = ImageEnhance.Contrast(img).enhance(1.22)
+    img = ImageEnhance.Color(img).enhance(1.28)
     img = img.convert("RGBA")
     
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     
-    # تدرج داكن متدرج في الثلث السفلي لإبراز العنوان دون تغطية الرسمة
-    for y in range(420, 720):
-        alpha = int(235 * ((y - 420) / 300))
-        draw.line([(0, y), (1280, y)], fill=(5, 8, 15, alpha))
+    # تدرج داكن على الجانب الأيسر فقط لإبراز رقم الملف وعنوان الحلقة دون تغطية الشخصية
+    for x in range(0, 760):
+        alpha = int(235 * (1 - (x / 760) ** 1.4))
+        draw.line([(x, 0), (x, 720)], fill=(6, 10, 18, alpha))
         
-    # إطار نيون رفيع
-    draw.rectangle([(0, 0), (1280, 720)], outline=(0, 230, 255, 255), width=8)
+    # إطار نيون خارجي وزوايا تكتيكية
+    draw.rectangle([(0, 0), (1280, 720)], outline=(0, 225, 255, 240), width=8)
     
-    # شارة حمراء في أعلى اليسار
-    draw.rectangle([(35, 35), (390, 95)], fill=(225, 20, 45, 250))
+    # شارة كبيرة وواضحة لرقم الحلقة ورقم الملف في أعلى اليسار
+    draw.rectangle([(45, 45), (560, 125)], fill=(220, 25, 45, 245), outline=(255, 255, 255, 180), width=2)
     
     try:
-        font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 26)
-        font_hook = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 88)
+        font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 36)
+        font_series = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 22)
+        font_title = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 58)
     except Exception:
-        font_badge = ImageFont.load_default()
-        font_hook = ImageFont.load_default()
+        font_badge = font_series = font_title = ImageFont.load_default()
         
-    draw.text((212, 65), f"FILE #{ep_num:03d} // SECRET", fill=(255, 255, 255, 255), font=font_badge, anchor="mm")
+    draw.text((302, 85), f"EPISODE {ep_num:02d} // FILE #{ep_num:03d}", fill=(255, 255, 255, 255), font=font_badge, anchor="mm")
+    draw.text((48, 155), "THE FRACTURE FILES // CLASSIFIED", fill=(0, 230, 255, 255), font=font_series, anchor="lm")
     
-    # كتابة عنوان الصدمة بخط ضخم أصفر ساطع مع حدود سوداء سميكة
-    clean_hook = hook_text.upper()[:20]
-    draw.text(
-        (640, 610),
-        clean_hook,
-        fill=(255, 220, 40, 255),
-        font=font_hook,
-        anchor="mm",
-        stroke_width=6,
-        stroke_fill=(0, 0, 0, 255)
-    )
+    # استخراج عنوان الحلقة النظيف وتقسيمه إلى أسطر مرتبة على اليسار
+    clean_title = episode_title.split(":", 1)[-1].strip().upper()
+    words = clean_title.split()
+    lines = []
+    current_line = []
+    for w in words:
+        if len(" ".join(current_line + [w])) <= 17:
+            current_line.append(w)
+        else:
+            lines.append(" ".join(current_line))
+            current_line = [w]
+    if current_line:
+        lines.append(" ".join(current_line))
+    lines = lines[:4]
     
+    y_cursor = 245
+    for idx, line in enumerate(lines):
+        text_color = (255, 220, 45, 255) if idx % 2 == 1 else (255, 255, 255, 255)
+        draw.text(
+            (48, y_cursor),
+            line,
+            fill=text_color,
+            font=font_title,
+            anchor="lm",
+            stroke_width=5,
+            stroke_fill=(0, 0, 0, 255)
+        )
+        y_cursor += 78
+        
+    # رسم 5 مؤشرات ملونة صغيرة أسفل اليسار تمثل المنظمات الخمس
+    syndicate_colors = [(0, 225, 255, 255), (255, 60, 80, 255), (255, 190, 40, 255), (40, 230, 140, 255), (185, 90, 255, 255)]
+    for i, col in enumerate(syndicate_colors):
+        bx = 48 + (i * 55)
+        draw.rectangle([(bx, 635), (bx + 40, 650)], fill=col)
+        
     combined = Image.alpha_composite(img, overlay).convert("RGB")
     combined.save(final_thumb, quality=95)
     return final_thumb
@@ -287,7 +320,7 @@ def apply_anime_hud_overlay(img_path, subtitle_text, speaker, scene_idx, total_s
     combined = Image.alpha_composite(img, overlay).convert("RGB")
     combined.save(out_path, quality=92)
 
-# 8. تجهيز صورة طولية (1080x1920) لمقطع YouTube Shorts مع ترجمة كبيرة في المنتصف
+# 8. تجهيز صورة طولية (1080x1920) لمقطع YouTube Shorts
 def apply_vertical_short_overlay(img_path, subtitle_text, ep_num, out_path):
     img = Image.open(img_path).convert("RGBA")
     target_w, target_h = 1080, 1920
@@ -344,7 +377,7 @@ def format_timestamp(seconds):
     secs = int(seconds % 60)
     return f"{mins:02d}:{secs:02d}"
 
-# 10. المونتاج السينمائي للحلقة الرئيسية + تجهيز بيانات الشورتس
+# 10. المونتاج السينمائي للحلقة الرئيسية + مقطع الشورتس
 def build_videos(scenes, ep_num):
     clips = []
     valid_images_pool = []
@@ -503,7 +536,7 @@ if __name__ == "__main__":
     
     thumb_file = create_custom_thumbnail(
         best_raw_img,
-        script_data.get("thumbnail_hook", "SHADOW WAR"),
+        script_data["youtube_title"],
         ep_num
     )
     
