@@ -38,4 +38,5 @@ jobs:
           git config --local user.name "Shadow Archivist Bot"
           git add story_bible.json
           git commit -m "Update story memory after new episode" || exit 0
+          git pull --rebase origin main
           git push
