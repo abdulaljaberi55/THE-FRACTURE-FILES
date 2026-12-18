@@ -2,8 +2,8 @@ name: Daily Anime Conspiracy Episode
 
 on:
   schedule:
-    - cron: '0 12 * * *'
-  workflow_dispatch:
+    - cron: '30 5 * * *' # يعمل يومياً الساعة 9:30 صباحاً بتوقيت الإمارات (05:30 UTC)
+  workflow_dispatch: # يسمح لك بتشغيله يدوياً للاختبار في أي وقت
 
 permissions:
   contents: write
