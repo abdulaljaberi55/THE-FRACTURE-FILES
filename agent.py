@@ -4,6 +4,7 @@ import time
 import asyncio
 import random
 import urllib.parse
+from datetime import datetime, timezone
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -32,7 +33,7 @@ os.makedirs(TEMP_DIR, exist_ok=True)
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-# 2. جلب أخبار الكوارث الحقيقية خلال آخر 24 ساعة
+# 2. جلب أخبار الكوارث الحقيقية وتاريخها خلال آخر 24 ساعة
 def fetch_recent_disaster():
     queries = [
         "factory explosion OR chemical spill OR industrial fire",
@@ -41,6 +42,7 @@ def fetch_recent_disaster():
     ]
     random.shuffle(queries)
     base_news_url = "".join(["https://", "https://google.com", "/rss/search?q="])
+    today_str = datetime.now(timezone.utc).strftime("%B %d, %Y")
 
     for q in queries:
         encoded_q = urllib.parse.quote(f"{q} when:1d")
@@ -48,13 +50,16 @@ def fetch_recent_disaster():
         feed = feedparser.parse(rss_url)
         if feed.entries:
             entry = feed.entries[0]
+            pub_date = entry.get("published", today_str)
             return {
                 "title": entry.title,
+                "date": pub_date,
                 "summary": entry.get("summary", entry.title),
                 "link": entry.link
             }
     return {
         "title": "Unexplained Global Electromagnetic Anomaly Detected Across Monitoring Stations",
+        "date": today_str,
         "summary": "Sensors worldwide recorded sudden spikes in atmospheric pressure and minor grid fluctuations over the past 24 hours.",
         "link": "Classified Archive"
     }
@@ -77,17 +82,17 @@ def call_gemini_json(prompt):
             time.sleep(wait_sec)
     raise RuntimeError("Gemini models temporarily unavailable.")
 
-# 3. توليد السيناريو + بيانات الصورة المصغرة + تنويع الشخصيات (28 مشهداً = دقيقتين)
+# 3. توليد السيناريو + تحليل ما حدث في الخفاء + بيانات الصورة المصغرة
 def generate_full_episode(news, bible):
     ep_num = bible["episode_count"] + 1
     
-    print("Writing Part 1/2 (Metadata, Thumbnail Hook + First 14 Scenes)...")
+    print("Writing Part 1/2 (Metadata, Shadow Analysis + First 14 Scenes)...")
     part1_prompt = f"""
     You are the showrunner for "{bible['series_title']}".
     SYNDICATES: {json.dumps(bible['syndicates'])}
     WAR STATUS: {json.dumps(bible['war_status'])}
     RECENT SUMMARY: {bible['recent_episodes_summary'][-5:]}
-    TODAY'S REAL NEWS: {news['title']} - {news['summary']}
+    TODAY'S REAL NEWS: {news['title']} (Date: {news['date']})
     
     Write PART 1 (The Incident & Clues) of Episode #{ep_num}, connecting today's real disaster to the shadow war between the 5 syndicates.
     Generate EXACTLY 14 scenes for Part 1. Each scene MUST have:
@@ -96,15 +101,14 @@ def generate_full_episode(news, bible):
     - "image_prompt": Concise, vivid anime scene description (maximum 25 words, NO text in image), dark sci-fi anime style, cinematic lighting.
     
     Also provide:
-    - "thumbnail_hook": 3 to 4 uppercase words for the YouTube thumbnail (e.g. "NOT AN ACCIDENT", "THE SHADOW STRIKES").
-    - "thumbnail_prompt": Epic, high-contrast anime poster scene representing this disaster and shadow conspiracy (NO text in image).
+    - "thumbnail_hook": 3 to 4 uppercase words for the YouTube thumbnail (e.g. "NOT AN ACCIDENT", "SHADOW WAR ESCALATES").
+    - "shadow_vision": A compelling 2-paragraph intelligence briefing explaining "What Happened in the Shadows" behind today's news event (which syndicate initiated it and who sabotaged it).
     
     OUTPUT STRICTLY JSON:
     {{
       "youtube_title": "Episode {ep_num}: ...",
-      "youtube_description": "Disclaimer: Fictional sci-fi conspiracy drama inspired by global news.\\n\\n...",
       "thumbnail_hook": "...",
-      "thumbnail_prompt": "...",
+      "shadow_vision": "...",
       "episode_summary": "1-sentence summary of this episode",
       "updated_war_status": {json.dumps(bible['war_status'])},
       "scenes": [
@@ -136,7 +140,7 @@ def generate_full_episode(news, bible):
     part2_data = call_gemini_json(part2_prompt)
     meta["scenes"] = part1_scenes + part2_data.get("scenes", [])
     return meta
-# 4. توليد الصوت المتنوع (الراوي الرئيسي + المحللة الاستخباراتية)
+# 4. توليد الصوت المتنوع
 async def generate_voice(text, output_path, speaker="archivist"):
     if speaker == "analyst":
         voices = ["en-US-AriaNeural", "en-US-JennyNeural"]
@@ -183,42 +187,43 @@ def generate_anime_image(prompt, output_path, scene_idx):
         time.sleep(2)
     return False
 
-# 6. تصميم الصورة المصغرة (Thumbnail) تلقائياً
-def create_custom_thumbnail(thumb_prompt, hook_text, ep_num, fallback_img):
-    raw_thumb = os.path.join(TEMP_DIR, "raw_thumb.jpg")
+# 6. تصميم الصورة المصغرة (Thumbnail) من أنظف لقطة في الحلقة لضمان عملها 100%
+def create_custom_thumbnail(clean_source_img, hook_text, ep_num):
     final_thumb = "episode_thumbnail.jpg"
-    
-    ok = generate_anime_image(thumb_prompt, raw_thumb, 99)
-    source_path = raw_thumb if ok else fallback_img
-    if not source_path or not os.path.exists(source_path):
+    if not clean_source_img or not os.path.exists(clean_source_img):
+        print("No valid source image found for thumbnail.")
         return None
         
-    img = Image.open(source_path).convert("RGBA").resize((1280, 720))
+    img = Image.open(clean_source_img).convert("RGBA").resize((1280, 720))
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     
-    draw.rectangle([(0, 510), (1280, 720)], fill=(5, 8, 15, 215))
-    draw.rectangle([(0, 0), (1280, 720)], outline=(0, 220, 255, 220), width=8)
-    draw.rectangle([(35, 35), (420, 95)], fill=(210, 25, 45, 240))
+    # تظليل سفلي وإطار متوهج
+    draw.rectangle([(0, 490), (1280, 720)], fill=(5, 8, 15, 225))
+    draw.rectangle([(0, 0), (1280, 720)], outline=(0, 220, 255, 240), width=10)
+    
+    # شارة حمراء علوية
+    draw.rectangle([(35, 35), (450, 100)], fill=(215, 25, 45, 245))
     
     try:
         font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 28)
-        font_hook = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 68)
+        font_hook = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 72)
     except Exception:
         font_badge = ImageFont.load_default()
         font_hook = ImageFont.load_default()
         
-    draw.text((227, 65), f"FILE #{ep_num:03d} // CLASSIFIED", fill=(255, 255, 255, 255), font=font_badge, anchor="mm")
+    draw.text((242, 67), f"FILE #{ep_num:03d} // CLASSIFIED", fill=(255, 255, 255, 255), font=font_badge, anchor="mm")
     
-    clean_hook = hook_text.upper()[:28]
-    draw.text((644, 619), clean_hook, fill=(0, 0, 0, 255), font=font_hook, anchor="mm")
-    draw.text((640, 615), clean_hook, fill=(0, 230, 255, 255), font=font_hook, anchor="mm")
+    clean_hook = hook_text.upper()[:26]
+    draw.text((645, 608), clean_hook, fill=(0, 0, 0, 255), font=font_hook, anchor="mm")
+    draw.text((640, 603), clean_hook, fill=(0, 235, 255, 255), font=font_hook, anchor="mm")
     
     combined = Image.alpha_composite(img, overlay).convert("RGB")
     combined.save(final_thumb, quality=95)
+    print("Thumbnail file created locally:", final_thumb)
     return final_thumb
 
-# 7. إضافة واجهة استخباراتية (Anime HUD) + تمييز المتحدث + ترجمة سينمائية
+# 7. إضافة واجهة استخباراتية (Anime HUD) + ترجمة سينمائية
 def apply_anime_hud_overlay(img_path, subtitle_text, speaker, scene_idx, total_scenes, ep_num, out_path):
     img = Image.open(img_path).convert("RGBA").resize((1280, 720))
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
@@ -281,7 +286,7 @@ def format_timestamp(seconds):
     secs = int(seconds % 60)
     return f"{mins:02d}:{secs:02d}"
 
-# 9. المونتاج السينمائي + حساب توقيت الفصول التلقائي
+# 9. المونتاج السينمائي + حفظ أفضل صورة خام للغلاف
 def build_video(scenes, ep_num):
     clips = []
     valid_images_pool = []
@@ -347,8 +352,8 @@ def build_video(scenes, ep_num):
     
     output_video = "final_episode.mp4"
     final_video.write_videofile(output_video, fps=24, codec="libx264", audio_codec="aac", threads=4)
-    first_img = valid_images_pool[0] if valid_images_pool else None
-    return output_video, "\n".join(chapters), first_img
+    best_raw_img = valid_images_pool[len(valid_images_pool)//2] if valid_images_pool else None
+    return output_video, "\n".join(chapters), best_raw_img
 
 # 10. الرفع التلقائي للفيديو + تركيب الصورة المصغرة على يوتيوب
 def upload_to_youtube(video_path, title, description, thumb_path=None):
@@ -385,9 +390,9 @@ def upload_to_youtube(video_path, title, description, thumb_path=None):
                 videoId=video_id,
                 media_body=MediaFileUpload(thumb_path, mimetype="image/jpeg")
             ).execute()
-            print("Custom thumbnail uploaded successfully!")
+            print("Custom thumbnail uploaded and applied successfully!")
         except Exception as e:
-            print(f"Thumbnail upload note (verify phone in YouTube Studio if needed): {e}")
+            print(f"Thumbnail upload failed (Verify phone in YouTube Studio > Feature Eligibility): {e}")
 
 # التشغيل الرئيسي
 if __name__ == "__main__":
@@ -401,16 +406,25 @@ if __name__ == "__main__":
     script_data = generate_full_episode(news, bible)
     print(f"Total scenes generated: {len(script_data['scenes'])}")
     
-    video_file, chapters_text, fallback_img = build_video(script_data["scenes"], ep_num)
+    video_file, chapters_text, best_raw_img = build_video(script_data["scenes"], ep_num)
     
     thumb_file = create_custom_thumbnail(
-        script_data.get("thumbnail_prompt", news["title"]),
+        best_raw_img,
         script_data.get("thumbnail_hook", "SHADOW WAR"),
-        ep_num,
-        fallback_img
+        ep_num
     )
     
-    full_description = f"{script_data['youtube_description']}\n\nCHAPTERS:\n{chapters_text}"
+    full_description = (
+        f"Disclaimer: THE FRACTURE FILES is a fictional sci-fi anime drama inspired by global news for entertainment purposes.\n\n"
+        f"📰 ORIGINAL NEWS EVENT:\n"
+        f"• Headline: {news['title']}\n"
+        f"• Date Reported: {news['date']}\n\n"
+        f"👁️ WHAT HAPPENED IN THE SHADOWS (THE ARCHIVIST'S BRIEFING):\n"
+        f"{script_data.get('shadow_vision', '')}\n\n"
+        f"⏱️ EPISODE CHAPTERS:\n"
+        f"{chapters_text}"
+    )
+    
     upload_to_youtube(video_file, script_data["youtube_title"], full_description, thumb_file)
     
     bible["episode_count"] = ep_num
