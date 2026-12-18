@@ -6,7 +6,7 @@ import random
 import urllib.parse
 from datetime import datetime, timezone
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageEnhance
 
 if not hasattr(Image, 'ANTIALIAS'):
     Image.ANTIALIAS = Image.Resampling.LANCZOS
@@ -101,7 +101,7 @@ def generate_full_episode(news, bible):
     - "image_prompt": Concise, vivid anime scene description (maximum 25 words, NO text in image), dark sci-fi anime style, cinematic lighting.
     
     Also provide:
-    - "thumbnail_hook": 3 to 4 uppercase words for the YouTube thumbnail (e.g. "NOT AN ACCIDENT", "SHADOW WAR ESCALATES").
+    - "thumbnail_hook": 2 to 3 bold uppercase words for the YouTube thumbnail (e.g. "NOT AN ACCIDENT", "SECRET ATTACK", "THEY DID THIS").
     - "short_title": Catchy 5-word title for the YouTube Short teaser (e.g. "The Secret Behind Today's Disaster").
     - "shadow_vision": A compelling 2-paragraph intelligence briefing explaining "What Happened in the Shadows" behind today's news event.
     
@@ -189,32 +189,52 @@ def generate_anime_image(prompt, output_path, scene_idx):
             pass
         time.sleep(2)
     return False
-# 6. تصميم الصورة المصغرة (Thumbnail) من أنظف لقطة في الحلقة
+# 6. تصميم صورة مصغرة احترافية (High-CTR YouTube Poster Style)
 def create_custom_thumbnail(clean_source_img, hook_text, ep_num):
     final_thumb = "episode_thumbnail.jpg"
     if not clean_source_img or not os.path.exists(clean_source_img):
         return None
         
-    img = Image.open(clean_source_img).convert("RGBA").resize((1280, 720))
+    img = Image.open(clean_source_img).convert("RGB").resize((1280, 720))
+    # تعزيز التباين والألوان لتبرز الصورة في صفحة يوتيوب
+    img = ImageEnhance.Contrast(img).enhance(1.25)
+    img = ImageEnhance.Color(img).enhance(1.30)
+    img = img.convert("RGBA")
+    
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     
-    draw.rectangle([(0, 490), (1280, 720)], fill=(5, 8, 15, 225))
-    draw.rectangle([(0, 0), (1280, 720)], outline=(0, 220, 255, 240), width=10)
-    draw.rectangle([(35, 35), (450, 100)], fill=(215, 25, 45, 245))
+    # تدرج داكن متدرج في الثلث السفلي لإبراز العنوان دون تغطية الرسمة
+    for y in range(420, 720):
+        alpha = int(235 * ((y - 420) / 300))
+        draw.line([(0, y), (1280, y)], fill=(5, 8, 15, alpha))
+        
+    # إطار نيون رفيع
+    draw.rectangle([(0, 0), (1280, 720)], outline=(0, 230, 255, 255), width=8)
+    
+    # شارة حمراء في أعلى اليسار
+    draw.rectangle([(35, 35), (390, 95)], fill=(225, 20, 45, 250))
     
     try:
-        font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 28)
-        font_hook = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 72)
+        font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 26)
+        font_hook = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 88)
     except Exception:
         font_badge = ImageFont.load_default()
         font_hook = ImageFont.load_default()
         
-    draw.text((242, 67), f"FILE #{ep_num:03d} // CLASSIFIED", fill=(255, 255, 255, 255), font=font_badge, anchor="mm")
+    draw.text((212, 65), f"FILE #{ep_num:03d} // SECRET", fill=(255, 255, 255, 255), font=font_badge, anchor="mm")
     
-    clean_hook = hook_text.upper()[:26]
-    draw.text((645, 608), clean_hook, fill=(0, 0, 0, 255), font=font_hook, anchor="mm")
-    draw.text((640, 603), clean_hook, fill=(0, 235, 255, 255), font=font_hook, anchor="mm")
+    # كتابة عنوان الصدمة بخط ضخم أصفر ساطع مع حدود سوداء سميكة
+    clean_hook = hook_text.upper()[:20]
+    draw.text(
+        (640, 610),
+        clean_hook,
+        fill=(255, 220, 40, 255),
+        font=font_hook,
+        anchor="mm",
+        stroke_width=6,
+        stroke_fill=(0, 0, 0, 255)
+    )
     
     combined = Image.alpha_composite(img, overlay).convert("RGB")
     combined.save(final_thumb, quality=95)
