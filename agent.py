@@ -137,7 +137,7 @@ def generate_full_episode(news, bible):
     Continue Episode #{ep_num} of "{bible['series_title']}" right after: "{last_narration}".
     CHARACTER DESIGNS: {json.dumps(char_sheets)}
     SECRET LOCATIONS: {json.dumps(loc_sheets)}
-    Write PART 2 (Rival Sabotage, Tactical Clash & Cliffhanger).
+    Write PART 2 (Rival Syndicate Sabotage, Tactical Clash & Cliffhanger).
     Generate EXACTLY 14 scenes for Part 2, strictly rotating between:
     - 6 Action/Investigation Character Shots (dynamic poses, combat/hacking/infiltration, over-the-shoulder or low-angle shots using CHARACTER DESIGNS).
     - 5 Secret Location Wide Shots (panoramic views of the syndicates' hidden bases from SECRET LOCATIONS with dramatic weather/lighting).
