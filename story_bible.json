@@ -1,7 +1,16 @@
 {
   "series_title": "THE FRACTURE FILES",
   "narrator": "The Archivist - an anonymous intelligence analyst broadcasting from a secure underground bunker.",
-  "visual_style": "Dark mystery sci-fi anime style, 90s modern aesthetic, high contrast, cinematic shadows, glowing tactical holograms, detailed background art, 16:9 widescreen",
+  "visual_style": "Ghost in the Shell and Makoto Shinkai inspired anime keyframe, volumetric lighting, dramatic rim light, deep shadows, neon hologram reflections, sharp lineart, 16:9 widescreen",
+  "character_sheets": {
+    "The Archivist": "silver-haired male intelligence analyst wearing a dark high-collar tactical trench coat with a glowing cyan cybernetic monocle",
+    "Intel Analyst": "short-haired female intelligence officer in a dark navy tactical jacket surrounded by glowing amber holographic screens",
+    "Aegis-Vortex Agent": "operative in sleek crimson and black exo-armor with a glowing red triangular visor",
+    "Chronos-Gaia Operative": "scientist in a white and gold environmental hazard suit with glowing amber seismic gauntlets",
+    "Sunken Atlas Guardian": "armored deep-sea diver in dark emerald bioluminescent plating with a cyan diving helm",
+    "Silent Prism Hacker": "hooded figure in a violet cyber-cloak with a mirrored mask reflecting digital code",
+    "Seventh Meridian Sentinel": "wanderer in a dark charcoal cloak with glowing blue geometric ley-line tattoos"
+  },
   "syndicates": {
     "Aegis-Vortex Syndicate": "Extracts rare subterranean energy elements by staging industrial explosions and factory fires to cover their tracks.",
     "Project Chronos-Gaia": "Manipulates tectonic plates and weather systems to trigger earthquakes and storms, aiming to reshape Earth and sabotage Aegis-Vortex sites.",
@@ -9,22 +18,15 @@
     "The Silent Prism": "Controls global AI and data networks; disables security systems, leaks false data, and frames rival syndicates while studying human panic.",
     "The Seventh Meridian": "Guardians of Earth's electromagnetic ley lines; triggers calculated counter-disasters to bleed off planetary pressure and prevent total extinction."
   },
-  "episode_count": 7,
+  "episode_count": 8,
   "war_status": {
     "Aegis-Vortex Syndicate": "50%",
-    "Project Chronos-Gaia": "53%",
+    "Project Chronos-Gaia": "50%",
     "The Sunken Atlas": "50%",
-    "The Silent Prism": "57%",
-    "The Seventh Meridian": "51%"
+    "The Silent Prism": "50%",
+    "The Seventh Meridian": "50%"
   },
   "recent_episodes_summary": [
-    "Series initialization: The five shadow syndicates have entered a silent cold war across the globe.",
-    "Ep 1: Aegis-Vortex's subterranean plasma drill beneath a Houston chemical plant is sabotaged by Project Chronos-Gaia's seismic pulse, unleashing a colossal surface fire while one extracted plasma canister vanishes into the night.",
-    "Ep 2: As global sensors reel from unexplained electromagnetic anomalies, The Seventh Meridian attempts a desperate atmospheric purge to stabilize Earth's fracturing ley lines before rival syndicates can weaponize the surge.",
-    "Ep 3: A worldwide electromagnetic anomaly triggers grid failures as the shadow syndicates race to exploit a fractured atmospheric containment pulse.",
-    "Ep 4: A worldwide electromagnetic shockwave exposes a cyber-assault by The Silent Prism against The Seventh Meridian's planetary stabilizing array, rattling rival syndicates across the globe.",
-    "Ep 5: A worldwide electromagnetic anomaly exposes a coordinated sabotage operation that paralyzes global defense arrays and triggers clandestine strikes across all five syndicates.",
-    "Ep 6: A global electromagnetic anomaly exposes a clandestine shadow war as all five syndicates race to exploit the resulting planetary fractures.",
-    "Ep 7: A worldwide electromagnetic anomaly exposes a high-stakes clash between the Seventh Meridian and the Silent Prism over control of Earth's planetary ley lines."
+    "Series initialization: The five shadow syndicates have entered a silent cold war across the globe."
   ]
 }
