@@ -9,13 +9,13 @@
     "The Silent Prism": "Controls global AI and data networks; disables security systems, leaks false data, and frames rival syndicates while studying human panic.",
     "The Seventh Meridian": "Guardians of Earth's electromagnetic ley lines; triggers calculated counter-disasters to bleed off planetary pressure and prevent total extinction."
   },
-  "episode_count": 6,
+  "episode_count": 7,
   "war_status": {
-    "Aegis-Vortex Syndicate": "49%",
+    "Aegis-Vortex Syndicate": "50%",
     "Project Chronos-Gaia": "53%",
     "The Sunken Atlas": "50%",
-    "The Silent Prism": "56%",
-    "The Seventh Meridian": "52%"
+    "The Silent Prism": "57%",
+    "The Seventh Meridian": "51%"
   },
   "recent_episodes_summary": [
     "Series initialization: The five shadow syndicates have entered a silent cold war across the globe.",
@@ -24,6 +24,7 @@
     "Ep 3: A worldwide electromagnetic anomaly triggers grid failures as the shadow syndicates race to exploit a fractured atmospheric containment pulse.",
     "Ep 4: A worldwide electromagnetic shockwave exposes a cyber-assault by The Silent Prism against The Seventh Meridian's planetary stabilizing array, rattling rival syndicates across the globe.",
     "Ep 5: A worldwide electromagnetic anomaly exposes a coordinated sabotage operation that paralyzes global defense arrays and triggers clandestine strikes across all five syndicates.",
-    "Ep 6: A global electromagnetic anomaly exposes a clandestine shadow war as all five syndicates race to exploit the resulting planetary fractures."
+    "Ep 6: A global electromagnetic anomaly exposes a clandestine shadow war as all five syndicates race to exploit the resulting planetary fractures.",
+    "Ep 7: A worldwide electromagnetic anomaly exposes a high-stakes clash between the Seventh Meridian and the Silent Prism over control of Earth's planetary ley lines."
   ]
 }
