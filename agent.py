@@ -107,7 +107,7 @@ def generate_full_episode(news, bible):
     Each scene MUST have:
     - "speaker": Either "archivist" or "analyst" (use "analyst" for 3-4 scenes).
     - "narration": 15 to 19 words of punchy, dramatic English narration.
-    - "image_prompt": Vivid anime keyframe description (maximum 32 words, NO text in image) specifying the camera angle, lighting/weather, and visual details.
+    - "image_prompt": Vivid anime keyframe description (maximum 25 words, NO text in image) specifying the camera angle, lighting/weather, and visual details.
     
     Also provide:
     - "youtube_title": Dramatic episode title formatted as "Episode {ep_num}: [Short Punchy 4-6 Word Title]".
@@ -146,7 +146,7 @@ def generate_full_episode(news, bible):
     Each scene MUST have:
     - "speaker": Either "archivist" or "analyst" (use "analyst" for 3-4 scenes).
     - "narration": 15 to 19 words of punchy, dramatic English narration.
-    - "image_prompt": Vivid anime keyframe description (maximum 32 words, NO text in image) specifying camera angle and lighting.
+    - "image_prompt": Vivid anime keyframe description (maximum 25 words, NO text in image) specifying camera angle and lighting.
     
     OUTPUT STRICTLY JSON:
     {{
@@ -176,34 +176,53 @@ async def generate_voice(text, output_path, speaker="archivist"):
             await asyncio.sleep(2 * (attempt + 1))
     return False
 
-# 5. توليد صور الأنمي بأسلوب الإضاءة السينمائية المرقّى
+# مولد خلفية تكتيكية احتياطية محلياً في حال تعطل خوادم الصور الخارجية
+def generate_procedural_fallback_image(output_path, scene_idx):
+    img = Image.new("RGB", (1280, 720), (8, 14, 26))
+    draw = ImageDraw.Draw(img)
+    palettes = [(0, 210, 255), (255, 60, 85), (255, 180, 40), (40, 220, 140), (180, 85, 255)]
+    accent = palettes[scene_idx % len(palettes)]
+    
+    for x in range(0, 1280, 40):
+        draw.line([(x, 0), (x, 720)], fill=(15, 28, 48), width=1)
+    for y in range(0, 720, 40):
+        draw.line([(0, y), (1280, y)], fill=(15, 28, 48), width=1)
+        
+    cx, cy = 640 + ((scene_idx % 3 - 1) * 180), 360
+    for r in range(60, 380, 60):
+        draw.ellipse([(cx - r, cy - r), (cx + r, cy + r)], outline=accent, width=2)
+    draw.line([(cx - 400, cy), (cx + 400, cy)], fill=accent, width=1)
+    draw.line([(cx, cy - 300), (cx, cy + 300)], fill=accent, width=1)
+    img.save(output_path, quality=90)
+    return True
+
+# 5. توليد صور الأنمي من مصادر متعددة مع رابط قصير ومضمون
 def generate_anime_image(prompt, output_path, scene_idx, visual_style=""):
-    style_tag = visual_style if visual_style else "Ghost in the Shell and Makoto Shinkai inspired anime keyframe, volumetric lighting, dramatic rim light, deep shadows"
-    clean_prompt = f"{style_tag}, {prompt}, sharp lineart, 4k"
-    encoded_prompt = urllib.parse.quote(clean_prompt[:450])
+    clean_prompt = f"dark sci-fi anime scene, {prompt}, volumetric lighting, 4k"
+    encoded_prompt = urllib.parse.quote(clean_prompt[:220])
     seed = random.randint(1, 9999999)
     
     base_pollinations = "".join(["https://", "image.pollinations.ai", "/prompt/"])
     base_airforce = "".join(["https://", "api.airforce", "/v1/imagine2?prompt="])
     
     endpoints = [
-        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed}&nologo=true&model=turbo",
-        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed+1}&nologo=true&model=flux",
+        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed}&nologo=true&model=flux",
+        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed+1}&nologo=true&model=turbo",
         f"{base_airforce}{encoded_prompt}&model=flux"
     ]
     endpoints = endpoints[scene_idx % len(endpoints):] + endpoints[:scene_idx % len(endpoints)]
-    headers = {"User-Agent": f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Scene/{scene_idx}"}
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     
     for url in endpoints:
         try:
-            res = requests.get(url, headers=headers, timeout=40)
-            if res.status_code == 200 and len(res.content) > 8000 and b"<!DOCTYPE html>" not in res.content[:100]:
+            res = requests.get(url, headers=headers, timeout=35)
+            if res.status_code == 200 and len(res.content) > 6000 and b"<!DOCTYPE html>" not in res.content[:100]:
                 with open(output_path, "wb") as f:
                     f.write(res.content)
                 return True
-        except Exception:
-            pass
-        time.sleep(2)
+        except Exception as e:
+            print(f"Image endpoint retry ({e})...")
+        time.sleep(1.5)
     return False
 
 # 6. تصميم الصورة المصغرة (الشخصية الغامضة + رموز المنظمات الخمس + رقم الملف + عنوان الحلقة)
@@ -212,15 +231,15 @@ def create_custom_thumbnail(fallback_source_img, episode_title, ep_num):
     custom_art_path = os.path.join(TEMP_DIR, "thumb_archivist_art.jpg")
     
     archivist_prompt = (
-        "silver-haired hooded cybernetic anime investigator standing on the right side in a dark command room, "
-        "surrounded by five glowing geometric syndicate emblems in cyan, crimson, amber, emerald, and violet, "
-        "empty dark shadowy space on the left side, volumetric rim lighting, no text"
+        "hooded cybernetic anime investigator on right side in dark command room, "
+        "five glowing geometric emblems in cyan, red, amber, green, violet, no text"
     )
     art_ok = generate_anime_image(archivist_prompt, custom_art_path, 77)
     source_img = custom_art_path if art_ok else fallback_source_img
     
     if not source_img or not os.path.exists(source_img):
-        return None
+        generate_procedural_fallback_image(custom_art_path, 0)
+        source_img = custom_art_path
         
     img = Image.open(source_img).convert("RGB").resize((1280, 720))
     img = ImageEnhance.Contrast(img).enhance(1.22)
@@ -492,7 +511,8 @@ def build_videos(scenes, ep_num, updated_war_status, visual_style):
         elif valid_images_pool:
             raw_img_path = valid_images_pool[idx % len(valid_images_pool)]
         else:
-            continue
+            generate_procedural_fallback_image(raw_img_path, idx)
+            valid_images_pool.append(raw_img_path)
             
         if speaker == "analyst":
             analyst_timestamps.append(current_time)
@@ -531,7 +551,7 @@ def build_videos(scenes, ep_num, updated_war_status, visual_style):
             
         video_clip = video_clip.set_audio(audio_clip).crossfadein(0.35)
         clips.append(video_clip)
-        time.sleep(2.2)
+        time.sleep(2.0)
         
     chapters.append(f"{format_timestamp(current_time)} Shadow War Balance Update")
     outro_img_path = os.path.join(TEMP_DIR, "war_map_outro.jpg")
@@ -548,7 +568,10 @@ def build_videos(scenes, ep_num, updated_war_status, visual_style):
     total_dur = concatenated.duration
     
     bg_soundtrack = create_cinematic_soundtrack(total_dur, analyst_timestamps)
-    final_audio = CompositeAudioClip([concatenated.audio, bg_soundtrack]).set_duration(total_dur)
+    audio_tracks = [bg_soundtrack]
+    if concatenated.audio is not None:
+        audio_tracks.insert(0, concatenated.audio)
+    final_audio = CompositeAudioClip(audio_tracks).set_duration(total_dur)
     final_video = concatenated.set_audio(final_audio).set_duration(total_dur)
     
     output_video = "final_episode.mp4"
@@ -574,7 +597,10 @@ def build_videos(scenes, ep_num, updated_war_status, visual_style):
         short_concat = concatenate_videoclips(short_clips, method="compose")
         s_total = short_concat.duration
         s_music = create_cinematic_soundtrack(s_total, [])
-        s_final_audio = CompositeAudioClip([short_concat.audio, s_music]).set_duration(s_total)
+        s_tracks = [s_music]
+        if short_concat.audio is not None:
+            s_tracks.insert(0, short_concat.audio)
+        s_final_audio = CompositeAudioClip(s_tracks).set_duration(s_total)
         s_final_video = short_concat.set_audio(s_final_audio).set_duration(s_total)
         
         short_output = "final_short.mp4"
