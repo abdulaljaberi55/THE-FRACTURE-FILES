@@ -11,6 +11,14 @@
     "Silent Prism Hacker": "hooded figure in a violet cyber-cloak with a mirrored mask reflecting digital code",
     "Seventh Meridian Sentinel": "wanderer in a dark charcoal cloak with glowing blue geometric ley-line tattoos"
   },
+  "location_sheets": {
+    "The Archivist's Bunker": "subterranean concrete command bunker filled with floating cyan holographic world maps, server racks, and moody blue spotlights",
+    "Aegis-Vortex Foundry": "massive underground geothermal drilling cavern glowing with molten crimson magma, heavy industrial pipes, and rising steam",
+    "Chronos-Gaia Observatory": "high-altitude storm-battered glass research spire surrounded by lightning, golden seismic rings, and swirling clouds",
+    "Sunken Atlas Ruins": "ancient submerged technological temple on the dark ocean floor lit by emerald bioluminescent corals and glowing runes",
+    "Silent Prism Citadel": "towering obsidian data monolith inside a digital void with cascading violet code waterfalls and floating neon prisms",
+    "Seventh Meridian Sanctuary": "ancient stone monoliths atop a misty mountain peak intersected by glowing blue electromagnetic ley-line beams"
+  },
   "syndicates": {
     "Aegis-Vortex Syndicate": "Extracts rare subterranean energy elements by staging industrial explosions and factory fires to cover their tracks.",
     "Project Chronos-Gaia": "Manipulates tectonic plates and weather systems to trigger earthquakes and storms, aiming to reshape Earth and sabotage Aegis-Vortex sites.",
@@ -20,14 +28,13 @@
   },
   "episode_count": 9,
   "war_status": {
-    "Aegis-Vortex Syndicate": "52%",
-    "Project Chronos-Gaia": "48%",
-    "The Sunken Atlas": "49%",
-    "The Silent Prism": "51%",
-    "The Seventh Meridian": "53%"
+    "Aegis-Vortex Syndicate": "50%",
+    "Project Chronos-Gaia": "50%",
+    "The Sunken Atlas": "50%",
+    "The Silent Prism": "50%",
+    "The Seventh Meridian": "50%"
   },
   "recent_episodes_summary": [
-    "Series initialization: The five shadow syndicates have entered a silent cold war across the globe.",
-    "Ep 9: A deep subterranean extraction triggers an unprecedented global electromagnetic anomaly, forcing shadow syndicates to clash over planetary stability."
+    "Series initialization: The five shadow syndicates have entered a silent cold war across the globe."
   ]
 }
