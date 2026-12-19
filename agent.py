@@ -6,7 +6,7 @@ import random
 import urllib.parse
 from datetime import datetime, timezone
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont, ImageEnhance
+from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageFilter
 
 if not hasattr(Image, 'ANTIALIAS'):
     Image.ANTIALIAS = Image.Resampling.LANCZOS
@@ -82,7 +82,7 @@ def call_gemini_json(prompt):
             time.sleep(wait_sec)
     raise RuntimeError("Gemini models temporarily unavailable.")
 
-# 3. توليد السيناريو بتوزيع بصري متنوع (شخصيات في حركة وتحقيق + أماكن سرية + أدلة مقربة)
+# 3. توليد السيناريو مع ربط الشخصيات والأماكن
 def generate_full_episode(news, bible):
     ep_num = bible["episode_count"] + 1
     char_sheets = bible.get("character_sheets", {})
@@ -92,25 +92,25 @@ def generate_full_episode(news, bible):
     part1_prompt = f"""
     You are the showrunner and art director for "{bible['series_title']}".
     SYNDICATES: {json.dumps(bible['syndicates'])}
-    CHARACTER DESIGNS: {json.dumps(char_sheets)}
-    SECRET LOCATIONS: {json.dumps(loc_sheets)}
+    CHARACTERS: {json.dumps(char_sheets)}
+    LOCATIONS: {json.dumps(loc_sheets)}
     WAR STATUS: {json.dumps(bible['war_status'])}
     RECENT SUMMARY: {bible['recent_episodes_summary'][-5:]}
     TODAY'S REAL NEWS: {news['title']} (Date: {news['date']})
     
     Write PART 1 (The Incident & Investigation) of Episode #{ep_num}, connecting today's real disaster to the shadow war.
-    Generate EXACTLY 14 scenes for Part 1. To prevent repetitive visuals, strictly rotate between these 3 shot types across the 14 scenes:
-    - Type A (Action/Investigation Character Shot - 6 scenes): Show a character in dynamic action or investigation (e.g. sprinting across rainy rooftops, hacking a holographic terminal, confronting a rival in shadows) using varied camera angles (over-the-shoulder, low-angle, profile shot) + their exact description from CHARACTER DESIGNS.
-    - Type B (Secret Location / Disaster Wide Shot - 5 scenes): Wide panoramic view with NO central character, showcasing either today's disaster site or one of the SECRET LOCATIONS from above (bird's-eye satellite view, dramatic wide establishing shot).
-    - Type C (Macro Evidence / Artifact Close-Up - 3 scenes): Extreme close-up of a glowing syndicate emblem, a decrypted blueprint, a damaged seismograph, or a mysterious energy core.
+    Generate EXACTLY 14 scenes for Part 1. Rotate strictly between:
+    - 6 Character Action/Investigation scenes (mention the character name like "The Archivist", "Intel Analyst", "Aegis-Vortex Agent", etc. in dynamic action poses with camera angles like over-the-shoulder, low-angle, close-up).
+    - 5 Secret Location / Disaster Wide scenes (mention location names like "The Archivist's Bunker", "Aegis-Vortex Foundry", "Sunken Atlas Ruins", etc. in wide panoramic or satellite shots).
+    - 3 Macro Evidence Close-Ups (glowing syndicate insignia, encrypted drive, seismic anomaly).
     
     Each scene MUST have:
     - "speaker": Either "archivist" or "analyst" (use "analyst" for 3-4 scenes).
     - "narration": 15 to 19 words of punchy, dramatic English narration.
-    - "image_prompt": Vivid anime keyframe description (maximum 25 words, NO text in image) specifying the camera angle, lighting/weather, and visual details.
+    - "image_prompt": Vivid anime description (18-25 words, NO text in image) naming the character or location clearly.
     
     Also provide:
-    - "youtube_title": Dramatic episode title formatted as "Episode {ep_num}: [Short Punchy 4-6 Word Title]".
+    - "youtube_title": Dramatic episode title formatted as "Episode {ep_num}: [Short Punchy 4-5 Word Title]".
     - "short_title": Catchy 5-word title for the YouTube Short teaser.
     - "shadow_vision": A compelling 2-paragraph intelligence briefing explaining "What Happened in the Shadows" behind today's news event.
     - "updated_war_status": Updated percentages (e.g. "54%", "47%") reflecting today's gains and losses for all 5 syndicates.
@@ -135,18 +135,15 @@ def generate_full_episode(news, bible):
     last_narration = part1_scenes[-1]["narration"] if part1_scenes else news["title"]
     part2_prompt = f"""
     Continue Episode #{ep_num} of "{bible['series_title']}" right after: "{last_narration}".
-    CHARACTER DESIGNS: {json.dumps(char_sheets)}
-    SECRET LOCATIONS: {json.dumps(loc_sheets)}
+    CHARACTERS: {json.dumps(char_sheets)}
+    LOCATIONS: {json.dumps(loc_sheets)}
     Write PART 2 (Rival Syndicate Sabotage, Tactical Clash & Cliffhanger).
-    Generate EXACTLY 14 scenes for Part 2, strictly rotating between:
-    - 6 Action/Investigation Character Shots (dynamic poses, combat/hacking/infiltration, over-the-shoulder or low-angle shots using CHARACTER DESIGNS).
-    - 5 Secret Location Wide Shots (panoramic views of the syndicates' hidden bases from SECRET LOCATIONS with dramatic weather/lighting).
-    - 3 Macro Evidence Close-Ups (glowing syndicate insignia, intercepted weapons, or energy anomalies).
+    Generate EXACTLY 14 scenes for Part 2, rotating between 6 Character Action scenes, 5 Secret Location Wide scenes, and 3 Macro Evidence Close-Ups.
     
     Each scene MUST have:
     - "speaker": Either "archivist" or "analyst" (use "analyst" for 3-4 scenes).
     - "narration": 15 to 19 words of punchy, dramatic English narration.
-    - "image_prompt": Vivid anime keyframe description (maximum 25 words, NO text in image) specifying camera angle and lighting.
+    - "image_prompt": Vivid anime description (18-25 words, NO text in image) naming the character or location clearly.
     
     OUTPUT STRICTLY JSON:
     {{
@@ -158,6 +155,19 @@ def generate_full_episode(news, bible):
     part2_data = call_gemini_json(part2_prompt)
     meta["scenes"] = part1_scenes + part2_data.get("scenes", [])
     return meta
+
+# دالة لحقن الوصف البصري الثابت للشخصية أو المكان تلقائياً داخل وصف الصورة
+def enrich_prompt_with_bible(raw_prompt, bible):
+    enriched = raw_prompt
+    for name, desc in bible.get("character_sheets", {}).items():
+        if name.lower() in enriched.lower():
+            enriched = f"{desc}, {enriched}"
+            break
+    for loc, desc in bible.get("location_sheets", {}).items():
+        if loc.lower() in enriched.lower():
+            enriched = f"{enriched}, inside {desc}"
+            break
+    return enriched
 # 4. توليد الصوت المتنوع
 async def generate_voice(text, output_path, speaker="archivist"):
     if speaker == "analyst":
@@ -176,7 +186,7 @@ async def generate_voice(text, output_path, speaker="archivist"):
             await asyncio.sleep(2 * (attempt + 1))
     return False
 
-# مولد خلفية تكتيكية احتياطية محلياً في حال تعطل خوادم الصور الخارجية
+# مولد خلفية تكتيكية احتياطية محلياً مع تنويع الألوان والتكوين
 def generate_procedural_fallback_image(output_path, scene_idx):
     img = Image.new("RGB", (1280, 720), (8, 14, 26))
     draw = ImageDraw.Draw(img)
@@ -188,49 +198,62 @@ def generate_procedural_fallback_image(output_path, scene_idx):
     for y in range(0, 720, 40):
         draw.line([(0, y), (1280, y)], fill=(15, 28, 48), width=1)
         
-    cx, cy = 640 + ((scene_idx % 3 - 1) * 180), 360
-    for r in range(60, 380, 60):
+    cx, cy = 640 + ((scene_idx % 5 - 2) * 150), 360 + ((scene_idx % 3 - 1) * 80)
+    for r in range(50, 400, 55):
         draw.ellipse([(cx - r, cy - r), (cx + r, cy + r)], outline=accent, width=2)
-    draw.line([(cx - 400, cy), (cx + 400, cy)], fill=accent, width=1)
-    draw.line([(cx, cy - 300), (cx, cy + 300)], fill=accent, width=1)
+    draw.line([(0, cy), (1280, cy)], fill=accent, width=1)
+    draw.line([(cx, 0), (cx, 720)], fill=accent, width=1)
     img.save(output_path, quality=90)
     return True
 
-# 5. توليد صور الأنمي بسرعة عالية دون تعليق السيرفر (مهلة 12 ثانية فقط)
-def generate_anime_image(prompt, output_path, scene_idx, visual_style=""):
-    clean_prompt = f"dark sci-fi anime scene, {prompt}, volumetric lighting"
-    encoded_prompt = urllib.parse.quote(clean_prompt[:200])
+# 5. محرك توليد صور الأنمي المقاوم للحظر (توزيع ذكي + مهلة 25 ثانية)
+def generate_anime_image(prompt, output_path, scene_idx, is_thumbnail=False):
+    clean_prompt = f"90s dark sci-fi anime keyframe, {prompt}, cinematic lighting, sharp lineart"
+    encoded_prompt = urllib.parse.quote(clean_prompt[:280])
     seed = random.randint(1, 9999999)
     
     base_pollinations = "".join(["https://", "image.pollinations.ai", "/prompt/"])
+    base_airforce = "".join(["https://", "api.airforce", "/v1/imagine2?prompt="])
+    
     endpoints = [
         f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed}&nologo=true&model=turbo",
-        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed+1}&nologo=true&model=flux"
+        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed+1}&nologo=true&model=flux",
+        f"{base_airforce}{encoded_prompt}&model=flux"
     ]
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+    endpoints = endpoints[scene_idx % len(endpoints):] + endpoints[:scene_idx % len(endpoints)]
     
-    for url in endpoints:
+    user_agents = [
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1",
+        "Mozilla/5.0 (X11; Linux x86_64; rv:125.0) Gecko/20100101 Firefox/125.0"
+    ]
+    headers = {"User-Agent": user_agents[scene_idx % len(user_agents)]}
+    
+    max_tries = 3 if is_thumbnail else 2
+    for url in endpoints[:max_tries]:
         try:
-            res = requests.get(url, headers=headers, timeout=12)
-            if res.status_code == 200 and len(res.content) > 6000 and b"<!DOCTYPE html>" not in res.content[:100]:
+            res = requests.get(url, headers=headers, timeout=25)
+            if res.status_code == 200 and len(res.content) > 7000 and b"<!DOCTYPE html>" not in res.content[:100]:
                 with open(output_path, "wb") as f:
                     f.write(res.content)
                 return True
         except Exception:
             pass
-        time.sleep(0.5)
+        time.sleep(2.5)
     return False
 
-# 6. تصميم الصورة المصغرة (الشخصية الغامضة + رموز المنظمات الخمس + رقم الملف + عنوان الحلقة)
-def create_custom_thumbnail(fallback_source_img, episode_title, ep_num):
+# 6. تصميم صورة مصغرة احترافية (تُولد أولاً قبل الفيديو + رسم رموز المنظمات الخمس المتوهجة)
+def create_custom_thumbnail(episode_title, ep_num, fallback_source_img=None):
     final_thumb = "episode_thumbnail.jpg"
     custom_art_path = os.path.join(TEMP_DIR, "thumb_archivist_art.jpg")
     
     archivist_prompt = (
-        "hooded cybernetic anime investigator on right side in dark command room, "
-        "five glowing geometric emblems in cyan, red, amber, green, violet, no text"
+        "close up portrait of mysterious silver-haired anime man in dark high-collar trench coat "
+        "with a glowing cyan cybernetic monocle over one eye, standing on the right side in dark shadows, "
+        "dramatic neon rim light, high contrast, masterpiece anime poster, no text"
     )
-    art_ok = generate_anime_image(archivist_prompt, custom_art_path, 77)
+    print("Generating dedicated Archivist cover art for Thumbnail...")
+    art_ok = generate_anime_image(archivist_prompt, custom_art_path, 99, is_thumbnail=True)
     source_img = custom_art_path if art_ok else fallback_source_img
     
     if not source_img or not os.path.exists(source_img):
@@ -238,36 +261,62 @@ def create_custom_thumbnail(fallback_source_img, episode_title, ep_num):
         source_img = custom_art_path
         
     img = Image.open(source_img).convert("RGB").resize((1280, 720))
-    img = ImageEnhance.Contrast(img).enhance(1.22)
-    img = ImageEnhance.Color(img).enhance(1.28)
+    img = ImageEnhance.Contrast(img).enhance(1.28)
+    img = ImageEnhance.Color(img).enhance(1.32)
     img = img.convert("RGBA")
     
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     
-    for x in range(0, 760):
-        alpha = int(235 * (1 - (x / 760) ** 1.4))
-        draw.line([(x, 0), (x, 720)], fill=(6, 10, 18, alpha))
+    # تدرج داكن على اليسار لإبراز النصوص بوضوح تام
+    for x in range(0, 780):
+        alpha = int(242 * (1 - (x / 780) ** 1.3))
+        draw.line([(x, 0), (x, 720)], fill=(5, 8, 16, alpha))
         
+    # رسم 5 رموز هندسية متوهجة تمثل المنظمات الخمس في الخلفية الوسطى
+    emblem_centers = [(760, 140), (880, 260), (740, 390), (890, 520), (760, 620)]
+    emblem_colors = [
+        (255, 55, 75, 220),   # Aegis-Vortex (أحمر)
+        (255, 195, 35, 220),  # Chronos-Gaia (ذهبي)
+        (35, 235, 145, 220),  # Sunken Atlas (زمردي)
+        (190, 85, 255, 220),  # Silent Prism (بنفسجي)
+        (0, 225, 255, 220)    # Seventh Meridian (سماوي)
+    ]
+    for idx, ((cx, cy), col) in enumerate(zip(emblem_centers, emblem_colors)):
+        r = 34
+        draw.ellipse([(cx - r, cy - r), (cx + r, cy + r)], outline=col, width=3)
+        # شكل هندسي داخلي مختلف لكل منظمة
+        pts = [
+            (cx, cy - r + 6),
+            (cx + r - 6, cy),
+            (cx, cy + r - 6),
+            (cx - r + 6, cy)
+        ]
+        draw.polygon(pts, outline=col, width=2)
+        
+    # إطار نيون خارجي
     draw.rectangle([(0, 0), (1280, 720)], outline=(0, 225, 255, 240), width=8)
-    draw.rectangle([(45, 45), (560, 125)], fill=(220, 25, 45, 245), outline=(255, 255, 255, 180), width=2)
+    
+    # شارة رقم الحلقة والملف
+    draw.rectangle([(42, 40), (570, 118)], fill=(220, 20, 45, 250), outline=(255, 255, 255, 200), width=2)
     
     try:
-        font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 36)
+        font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 35)
         font_series = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 22)
-        font_title = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 58)
+        font_title = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 62)
     except Exception:
         font_badge = font_series = font_title = ImageFont.load_default()
         
-    draw.text((302, 85), f"EPISODE {ep_num:02d} // FILE #{ep_num:03d}", fill=(255, 255, 255, 255), font=font_badge, anchor="mm")
-    draw.text((48, 155), "THE FRACTURE FILES // CLASSIFIED", fill=(0, 230, 255, 255), font=font_series, anchor="lm")
+    draw.text((306, 79), f"EPISODE {ep_num:02d} // FILE #{ep_num:03d}", fill=(255, 255, 255, 255), font=font_badge, anchor="mm")
+    draw.text((45, 148), "THE FRACTURE FILES // CLASSIFIED", fill=(0, 235, 255, 255), font=font_series, anchor="lm")
     
+    # عنوان الحلقة بخط ضخم متباين
     clean_title = episode_title.split(":", 1)[-1].strip().upper()
     words = clean_title.split()
     lines = []
     current_line = []
     for w in words:
-        if len(" ".join(current_line + [w])) <= 17:
+        if len(" ".join(current_line + [w])) <= 15:
             current_line.append(w)
         else:
             lines.append(" ".join(current_line))
@@ -276,24 +325,19 @@ def create_custom_thumbnail(fallback_source_img, episode_title, ep_num):
         lines.append(" ".join(current_line))
     lines = lines[:4]
     
-    y_cursor = 245
+    y_cursor = 240
     for idx, line in enumerate(lines):
-        text_color = (255, 220, 45, 255) if idx % 2 == 1 else (255, 255, 255, 255)
+        text_color = (255, 220, 40, 255) if idx % 2 == 1 else (255, 255, 255, 255)
         draw.text(
-            (48, y_cursor),
+            (45, y_cursor),
             line,
             fill=text_color,
             font=font_title,
             anchor="lm",
-            stroke_width=5,
+            stroke_width=6,
             stroke_fill=(0, 0, 0, 255)
         )
-        y_cursor += 78
-        
-    syndicate_colors = [(0, 225, 255, 255), (255, 60, 80, 255), (255, 190, 40, 255), (40, 230, 140, 255), (185, 90, 255, 255)]
-    for i, col in enumerate(syndicate_colors):
-        bx = 48 + (i * 55)
-        draw.rectangle([(bx, 635), (bx + 40, 650)], fill=col)
+        y_cursor += 82
         
     combined = Image.alpha_composite(img, overlay).convert("RGB")
     combined.save(final_thumb, quality=95)
@@ -480,7 +524,7 @@ def format_timestamp(seconds):
     return f"{mins:02d}:{secs:02d}"
 
 # 11. المونتاج السينمائي للحلقة الرئيسية + شاشة ميزان القوى + الشورتس
-def build_videos(scenes, ep_num, updated_war_status, visual_style):
+def build_videos(scenes, ep_num, updated_war_status, bible):
     clips = []
     valid_images_pool = []
     short_candidates = []
@@ -500,7 +544,10 @@ def build_videos(scenes, ep_num, updated_war_status, visual_style):
         if not voice_ok:
             continue
             
-        success = generate_anime_image(scene["image_prompt"], raw_img_path, idx, visual_style)
+        # حقن ملامح الشخصيات والأماكن الثابتة تلقائياً
+        full_prompt = enrich_prompt_with_bible(scene["image_prompt"], bible)
+        success = generate_anime_image(full_prompt, raw_img_path, idx)
+        
         if success:
             valid_images_pool.append(raw_img_path)
             unique_count += 1
@@ -547,7 +594,8 @@ def build_videos(scenes, ep_num, updated_war_status, visual_style):
             
         video_clip = video_clip.set_audio(audio_clip).crossfadein(0.35)
         clips.append(video_clip)
-        time.sleep(1.2)
+        # فاصل زمني 3.5 ثوانٍ لتجنب حظر Rate Limit من خوادم الصور المجانية
+        time.sleep(3.5)
         
     chapters.append(f"{format_timestamp(current_time)} Shadow War Balance Update")
     outro_img_path = os.path.join(TEMP_DIR, "war_map_outro.jpg")
@@ -655,17 +703,17 @@ if __name__ == "__main__":
     script_data = generate_full_episode(news, bible)
     print(f"Total scenes generated: {len(script_data['scenes'])}")
     
-    updated_status = script_data.get("updated_war_status", bible["war_status"])
-    visual_style = bible.get("visual_style", "")
-    
-    main_video, short_video, chapters_text, best_raw_img = build_videos(
-        script_data["scenes"], ep_num, updated_status, visual_style
-    )
-    
+    # توليد الصورة المصغرة أولاً قبل استهلاك حصة خادم الصور في المشاهد
     thumb_file = create_custom_thumbnail(
-        best_raw_img,
         script_data["youtube_title"],
         ep_num
+    )
+    time.sleep(3.5)
+    
+    updated_status = script_data.get("updated_war_status", bible["war_status"])
+    
+    main_video, short_video, chapters_text, best_raw_img = build_videos(
+        script_data["scenes"], ep_num, updated_status, bible
     )
     
     full_description = (
