@@ -196,33 +196,29 @@ def generate_procedural_fallback_image(output_path, scene_idx):
     img.save(output_path, quality=90)
     return True
 
-# 5. توليد صور الأنمي من مصادر متعددة مع رابط قصير ومضمون
+# 5. توليد صور الأنمي بسرعة عالية دون تعليق السيرفر (مهلة 12 ثانية فقط)
 def generate_anime_image(prompt, output_path, scene_idx, visual_style=""):
-    clean_prompt = f"dark sci-fi anime scene, {prompt}, volumetric lighting, 4k"
-    encoded_prompt = urllib.parse.quote(clean_prompt[:220])
+    clean_prompt = f"dark sci-fi anime scene, {prompt}, volumetric lighting"
+    encoded_prompt = urllib.parse.quote(clean_prompt[:200])
     seed = random.randint(1, 9999999)
     
     base_pollinations = "".join(["https://", "image.pollinations.ai", "/prompt/"])
-    base_airforce = "".join(["https://", "api.airforce", "/v1/imagine2?prompt="])
-    
     endpoints = [
-        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed}&nologo=true&model=flux",
-        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed+1}&nologo=true&model=turbo",
-        f"{base_airforce}{encoded_prompt}&model=flux"
+        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed}&nologo=true&model=turbo",
+        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed+1}&nologo=true&model=flux"
     ]
-    endpoints = endpoints[scene_idx % len(endpoints):] + endpoints[:scene_idx % len(endpoints)]
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
     
     for url in endpoints:
         try:
-            res = requests.get(url, headers=headers, timeout=35)
+            res = requests.get(url, headers=headers, timeout=12)
             if res.status_code == 200 and len(res.content) > 6000 and b"<!DOCTYPE html>" not in res.content[:100]:
                 with open(output_path, "wb") as f:
                     f.write(res.content)
                 return True
-        except Exception as e:
-            print(f"Image endpoint retry ({e})...")
-        time.sleep(1.5)
+        except Exception:
+            pass
+        time.sleep(0.5)
     return False
 
 # 6. تصميم الصورة المصغرة (الشخصية الغامضة + رموز المنظمات الخمس + رقم الملف + عنوان الحلقة)
@@ -551,7 +547,7 @@ def build_videos(scenes, ep_num, updated_war_status, visual_style):
             
         video_clip = video_clip.set_audio(audio_clip).crossfadein(0.35)
         clips.append(video_clip)
-        time.sleep(2.0)
+        time.sleep(1.2)
         
     chapters.append(f"{format_timestamp(current_time)} Shadow War Balance Update")
     outro_img_path = os.path.join(TEMP_DIR, "war_map_outro.jpg")
