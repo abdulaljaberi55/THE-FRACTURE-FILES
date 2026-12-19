@@ -82,26 +82,32 @@ def call_gemini_json(prompt):
             time.sleep(wait_sec)
     raise RuntimeError("Gemini models temporarily unavailable.")
 
-# 3. توليد السيناريو مع حقن ملامح الشخصيات الثابتة
+# 3. توليد السيناريو بتوزيع بصري متنوع (شخصيات في حركة وتحقيق + أماكن سرية + أدلة مقربة)
 def generate_full_episode(news, bible):
     ep_num = bible["episode_count"] + 1
     char_sheets = bible.get("character_sheets", {})
+    loc_sheets = bible.get("location_sheets", {})
     
-    print("Writing Part 1/2 (Metadata, Shadow Analysis + First 14 Scenes)...")
+    print("Writing Part 1/2 (Metadata, Shadow Analysis + First 14 Diverse Scenes)...")
     part1_prompt = f"""
-    You are the showrunner for "{bible['series_title']}".
+    You are the showrunner and art director for "{bible['series_title']}".
     SYNDICATES: {json.dumps(bible['syndicates'])}
-    CHARACTER VISUAL DESIGNS (Use these exact descriptions when characters appear):
-    {json.dumps(char_sheets)}
+    CHARACTER DESIGNS: {json.dumps(char_sheets)}
+    SECRET LOCATIONS: {json.dumps(loc_sheets)}
     WAR STATUS: {json.dumps(bible['war_status'])}
     RECENT SUMMARY: {bible['recent_episodes_summary'][-5:]}
     TODAY'S REAL NEWS: {news['title']} (Date: {news['date']})
     
-    Write PART 1 (The Incident & Clues) of Episode #{ep_num}, connecting today's real disaster to the ongoing open-ended shadow war between the 5 syndicates.
-    Generate EXACTLY 14 scenes for Part 1. Each scene MUST have:
-    - "speaker": Either "archivist" (main male narrator) or "analyst" (female intelligence officer reading intercepted data, use for 3-4 scenes).
+    Write PART 1 (The Incident & Investigation) of Episode #{ep_num}, connecting today's real disaster to the shadow war.
+    Generate EXACTLY 14 scenes for Part 1. To prevent repetitive visuals, strictly rotate between these 3 shot types across the 14 scenes:
+    - Type A (Action/Investigation Character Shot - 6 scenes): Show a character in dynamic action or investigation (e.g. sprinting across rainy rooftops, hacking a holographic terminal, confronting a rival in shadows) using varied camera angles (over-the-shoulder, low-angle, profile shot) + their exact description from CHARACTER DESIGNS.
+    - Type B (Secret Location / Disaster Wide Shot - 5 scenes): Wide panoramic view with NO central character, showcasing either today's disaster site or one of the SECRET LOCATIONS from above (bird's-eye satellite view, dramatic wide establishing shot).
+    - Type C (Macro Evidence / Artifact Close-Up - 3 scenes): Extreme close-up of a glowing syndicate emblem, a decrypted blueprint, a damaged seismograph, or a mysterious energy core.
+    
+    Each scene MUST have:
+    - "speaker": Either "archivist" or "analyst" (use "analyst" for 3-4 scenes).
     - "narration": 15 to 19 words of punchy, dramatic English narration.
-    - "image_prompt": Vivid anime keyframe description (maximum 30 words, NO text in image). Whenever a character or agent appears, include their exact visual description from CHARACTER VISUAL DESIGNS.
+    - "image_prompt": Vivid anime keyframe description (maximum 32 words, NO text in image) specifying the camera angle, lighting/weather, and visual details.
     
     Also provide:
     - "youtube_title": Dramatic episode title formatted as "Episode {ep_num}: [Short Punchy 4-6 Word Title]".
@@ -125,16 +131,22 @@ def generate_full_episode(news, bible):
     part1_scenes = meta.get("scenes", [])
     time.sleep(4)
 
-    print("Writing Part 2/2 (Next 14 Scenes + Climax)...")
+    print("Writing Part 2/2 (Next 14 Diverse Scenes + Action Climax)...")
     last_narration = part1_scenes[-1]["narration"] if part1_scenes else news["title"]
     part2_prompt = f"""
     Continue Episode #{ep_num} of "{bible['series_title']}" right after: "{last_narration}".
-    CHARACTER VISUAL DESIGNS: {json.dumps(char_sheets)}
-    Write PART 2 (Rival Syndicate Sabotage & Cliffhanger).
-    Generate EXACTLY 14 scenes for Part 2. Each scene MUST have:
-    - "speaker": Either "archivist" or "analyst" (use "analyst" for 3-4 intercepted data scenes).
+    CHARACTER DESIGNS: {json.dumps(char_sheets)}
+    SECRET LOCATIONS: {json.dumps(loc_sheets)}
+    Write PART 2 (Rival Sabotage, Tactical Clash & Cliffhanger).
+    Generate EXACTLY 14 scenes for Part 2, strictly rotating between:
+    - 6 Action/Investigation Character Shots (dynamic poses, combat/hacking/infiltration, over-the-shoulder or low-angle shots using CHARACTER DESIGNS).
+    - 5 Secret Location Wide Shots (panoramic views of the syndicates' hidden bases from SECRET LOCATIONS with dramatic weather/lighting).
+    - 3 Macro Evidence Close-Ups (glowing syndicate insignia, intercepted weapons, or energy anomalies).
+    
+    Each scene MUST have:
+    - "speaker": Either "archivist" or "analyst" (use "analyst" for 3-4 scenes).
     - "narration": 15 to 19 words of punchy, dramatic English narration.
-    - "image_prompt": Vivid anime keyframe description (maximum 30 words, NO text in image), keeping character visual designs consistent.
+    - "image_prompt": Vivid anime keyframe description (maximum 32 words, NO text in image) specifying camera angle and lighting.
     
     OUTPUT STRICTLY JSON:
     {{
@@ -168,7 +180,7 @@ async def generate_voice(text, output_path, speaker="archivist"):
 def generate_anime_image(prompt, output_path, scene_idx, visual_style=""):
     style_tag = visual_style if visual_style else "Ghost in the Shell and Makoto Shinkai inspired anime keyframe, volumetric lighting, dramatic rim light, deep shadows"
     clean_prompt = f"{style_tag}, {prompt}, sharp lineart, 4k"
-    encoded_prompt = urllib.parse.quote(clean_prompt[:420])
+    encoded_prompt = urllib.parse.quote(clean_prompt[:450])
     seed = random.randint(1, 9999999)
     
     base_pollinations = "".join(["https://", "image.pollinations.ai", "/prompt/"])
