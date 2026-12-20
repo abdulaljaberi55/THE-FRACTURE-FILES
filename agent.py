@@ -6,7 +6,7 @@ import random
 import urllib.parse
 from datetime import datetime, timezone
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageChops
+from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageChops, ImageFilter
 
 if not hasattr(Image, 'ANTIALIAS'):
     Image.ANTIALIAS = Image.Resampling.LANCZOS
@@ -177,27 +177,20 @@ async def generate_voice(text, output_path, speaker="archivist"):
             await asyncio.sleep(2 * (attempt + 1))
     return False
 
-# مولد خلفية تكتيكية احتياطية محلياً
+# مولد خلفية تكتيكية احتياطية محلياً مع هرم متوهج
 def generate_procedural_fallback_image(output_path, scene_idx):
-    img = Image.new("RGB", (1280, 720), (8, 14, 26))
+    img = Image.new("RGB", (1280, 720), (6, 10, 20))
     draw = ImageDraw.Draw(img)
-    palettes = [(0, 210, 255), (255, 60, 85), (255, 180, 40), (40, 220, 140), (180, 85, 255)]
-    accent = palettes[scene_idx % len(palettes)]
-    
     for x in range(0, 1280, 40):
-        draw.line([(x, 0), (x, 720)], fill=(15, 28, 48), width=1)
+        draw.line([(x, 0), (x, 720)], fill=(12, 22, 38), width=1)
     for y in range(0, 720, 40):
-        draw.line([(0, y), (1280, y)], fill=(15, 28, 48), width=1)
-        
-    cx, cy = 640 + ((scene_idx % 5 - 2) * 150), 360 + ((scene_idx % 3 - 1) * 80)
-    for r in range(50, 400, 55):
-        draw.ellipse([(cx - r, cy - r), (cx + r, cy + r)], outline=accent, width=2)
-    draw.line([(0, cy), (1280, cy)], fill=accent, width=1)
-    draw.line([(cx, 0), (cx, 720)], fill=accent, width=1)
-    img.save(output_path, quality=90)
+        draw.line([(0, y), (1280, y)], fill=(12, 22, 38), width=1)
+    draw.polygon([(920, 140), (1180, 580), (660, 580)], outline=(0, 220, 255), width=4)
+    draw.polygon([(920, 210), (1110, 540), (730, 540)], outline=(255, 190, 40), width=2)
+    img.save(output_path, quality=92)
     return True
 
-# 5. محرك توليد صور الأنمي بدون قص النص (يستوعب الشخصية + المكان بالكامل)
+# 5. محرك توليد صور الأنمي بدون قص النص
 def generate_anime_image(prompt, output_path, scene_idx, is_thumbnail=False):
     clean_prompt = f"90s dark sci-fi anime keyframe, {prompt}, cinematic lighting, sharp lineart"
     encoded_prompt = urllib.parse.quote(clean_prompt[:420])
@@ -207,8 +200,8 @@ def generate_anime_image(prompt, output_path, scene_idx, is_thumbnail=False):
     base_airforce = "".join(["https://", "api.airforce", "/v1/imagine2?prompt="])
     
     endpoints = [
-        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed}&nologo=true&model=turbo",
-        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed+1}&nologo=true&model=flux",
+        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed}&nologo=true&model=flux",
+        f"{base_pollinations}{encoded_prompt}?width=1280&height=720&seed={seed+1}&nologo=true&model=turbo",
         f"{base_airforce}{encoded_prompt}&model=flux"
     ]
     endpoints = endpoints[scene_idx % len(endpoints):] + endpoints[:scene_idx % len(endpoints)]
@@ -223,7 +216,7 @@ def generate_anime_image(prompt, output_path, scene_idx, is_thumbnail=False):
     max_tries = 3 if is_thumbnail else 2
     for url in endpoints[:max_tries]:
         try:
-            res = requests.get(url, headers=headers, timeout=22)
+            res = requests.get(url, headers=headers, timeout=25)
             if res.status_code == 200 and len(res.content) > 7000 and b"<!DOCTYPE html>" not in res.content[:100]:
                 with open(output_path, "wb") as f:
                     f.write(res.content)
@@ -233,51 +226,56 @@ def generate_anime_image(prompt, output_path, scene_idx, is_thumbnail=False):
         time.sleep(2.5)
     return False
 
-# رسم الشعارات الرمزية الدقيقة للمنظمات الخمس على الغلاف
-def draw_syndicate_emblems(draw):
-    # 1. Aegis-Vortex (مثلث الطاقة المزدوج الأحمر)
-    cx, cy = 735, 135
-    col1 = (255, 50, 75, 240)
-    draw.polygon([(cx, cy-34), (cx+30, cy+22), (cx-30, cy+22)], outline=col1, width=3)
-    draw.polygon([(cx, cy+34), (cx+22, cy-14), (cx-22, cy-14)], outline=col1, width=2)
+# رسم الأختام الرمزية المتوهجة للمنظمات الخمس بتصميم فني احترافي
+def draw_glowing_syndicate_seals(base_rgba):
+    glow_layer = Image.new("RGBA", base_rgba.size, (0, 0, 0, 0))
+    g_draw = ImageDraw.Draw(glow_layer)
+    
+    seals = [
+        (680, 625, (255, 50, 75, 255), "aegis"),      # مثلث الطاقة المزدوج الأحمر
+        (805, 625, (255, 195, 35, 255), "chronos"),   # الساعة الرملية الذهبية
+        (930, 625, (35, 235, 145, 255), "atlas"),     # رمح الأعماق الثلاثي الزمردي
+        (1055, 625, (195, 85, 255, 255), "prism"),    # عين المنشور البنفسجية
+        (1180, 625, (0, 230, 255, 255), "meridian")   # البوصلة النجمية السماوية
+    ]
+    
+    for cx, cy, col, kind in seals:
+        g_draw.ellipse([(cx-42, cy-42), (cx+42, cy+42)], fill=(6, 10, 18, 210), outline=col, width=3)
+        g_draw.ellipse([(cx-35, cy-35), (cx+35, cy+35)], outline=(col[0], col[1], col[2], 140), width=1)
+        
+        if kind == "aegis":
+            g_draw.polygon([(cx, cy-24), (cx+22, cy+16), (cx-22, cy+16)], outline=col, width=3)
+            g_draw.polygon([(cx, cy+24), (cx+16, cy-10), (cx-16, cy-10)], outline=col, width=2)
+        elif kind == "chronos":
+            g_draw.polygon([(cx-18, cy-22), (cx+18, cy-22), (cx-18, cy+22), (cx+18, cy+22)], outline=col, width=3)
+        elif kind == "atlas":
+            g_draw.line([(cx, cy-24), (cx, cy+24)], fill=col, width=3)
+            g_draw.line([(cx-16, cy-18), (cx-16, cy+2), (cx+16, cy+2), (cx+16, cy-18)], fill=col, width=3)
+        elif kind == "prism":
+            g_draw.polygon([(cx, cy-24), (cx+24, cy+18), (cx-24, cy+18)], outline=col, width=3)
+            g_draw.ellipse([(cx-10, cy-2), (cx+10, cy+12)], outline=col, width=2)
+            g_draw.ellipse([(cx-3, cy+2), (cx+3, cy+8)], fill=col)
+        elif kind == "meridian":
+            g_draw.polygon([(cx, cy-26), (cx+7, cy-7), (cx+26, cy), (cx+7, cy+7),
+                            (cx, cy+26), (cx-7, cy+7), (cx-26, cy), (cx-7, cy-7)], outline=col, width=3)
 
-    # 2. Chronos-Gaia (الساعة الرملية الذهبية)
-    cx, cy = 835, 245
-    col2 = (255, 195, 35, 240)
-    draw.polygon([(cx-24, cy-30), (cx+24, cy-30), (cx-24, cy+30), (cx+24, cy+30)], outline=col2, width=3)
-    draw.ellipse([(cx-36, cy-36), (cx+36, cy+36)], outline=col2, width=2)
+    blurred_glow = glow_layer.filter(ImageFilter.GaussianBlur(radius=6))
+    combined = Image.alpha_composite(base_rgba, blurred_glow)
+    combined = Image.alpha_composite(combined, glow_layer)
+    return combined
 
-    # 3. Sunken Atlas (رمح الأعماق الثلاثي الزمردي - Trident)
-    cx, cy = 720, 365
-    col3 = (35, 235, 145, 240)
-    draw.line([(cx, cy-32), (cx, cy+34)], fill=col3, width=3)
-    draw.line([(cx-22, cy-24), (cx-22, cy+4), (cx+22, cy+4), (cx+22, cy-24)], fill=col3, width=3)
-
-    # 4. Silent Prism (منشور العين البنفسجي)
-    cx, cy = 835, 485
-    col4 = (195, 85, 255, 240)
-    draw.polygon([(cx, cy-34), (cx+34, cy+26), (cx-34, cy+26)], outline=col4, width=3)
-    draw.ellipse([(cx-14, cy-2), (cx+14, cy+16)], outline=col4, width=2)
-    draw.ellipse([(cx-4, cy+3), (cx+4, cy+11)], fill=col4)
-
-    # 5. Seventh Meridian (البوصلة النجمية السماوية)
-    cx, cy = 735, 600
-    col5 = (0, 230, 255, 240)
-    draw.polygon([(cx, cy-36), (cx+10, cy-10), (cx+36, cy), (cx+10, cy+10),
-                  (cx, cy+36), (cx-10, cy+10), (cx-36, cy), (cx-10, cy-10)], outline=col5, width=3)
-
-# 6. تصميم غلاف غامض احترافي (نصف وجه الأرشيفي في الظل + رموز المنظمات الخمس + عبارة صدمة قصيرة)
+# 6. تصميم غلاف غامض احترافي (مكان غامض + هرم متوهج + شخصية غامضة + أختام المنظمات الخمس + رقم الملف فقط)
 def create_custom_thumbnail(hook_text, ep_num, fallback_source_img=None):
     final_thumb = "episode_thumbnail.jpg"
-    custom_art_path = os.path.join(TEMP_DIR, "thumb_archivist_art.jpg")
+    custom_art_path = os.path.join(TEMP_DIR, "thumb_pyramid_mystery.jpg")
     
-    archivist_prompt = (
-        "dramatic half-shadowed anime portrait of mysterious silver-haired man in dark high-collar trench coat "
-        "on the right side, glowing cyan cybernetic monocle illuminating one eye in dark misty shadows, "
-        "intense mystery mood, volumetric rim lighting, masterpiece anime keyframe, no text"
+    pyramid_prompt = (
+        "mysterious dark misty landscape at night with a giant ancient cybernetic pyramid glowing with cyan and golden energy lines in the background, "
+        "a shadowed hooded anime investigator with glowing cyan monocle standing in silhouette in the foreground right, "
+        "dramatic volumetric fog, deep shadows, high contrast anime movie poster, no text"
     )
-    print("Generating mysterious Archivist portrait for Thumbnail...")
-    art_ok = generate_anime_image(archivist_prompt, custom_art_path, 99, is_thumbnail=True)
+    print("Generating Mysterious Pyramid & Shadow Investigator art for Thumbnail...")
+    art_ok = generate_anime_image(pyramid_prompt, custom_art_path, 99, is_thumbnail=True)
     source_img = custom_art_path if art_ok else fallback_source_img
     
     if not source_img or not os.path.exists(source_img):
@@ -285,38 +283,36 @@ def create_custom_thumbnail(hook_text, ep_num, fallback_source_img=None):
         source_img = custom_art_path
         
     img = Image.open(source_img).convert("RGB").resize((1280, 720))
-    img = ImageEnhance.Contrast(img).enhance(1.30)
-    img = ImageEnhance.Color(img).enhance(1.35)
+    img = ImageEnhance.Contrast(img).enhance(1.28)
+    img = ImageEnhance.Color(img).enhance(1.32)
     img = img.convert("RGBA")
     
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     
-    # تدرج داكن سينمائي على الجانب الأيسر لإبراز عبارة الصدمة بوضوح تام
-    for x in range(0, 740):
-        alpha = int(245 * (1 - (x / 740) ** 1.35))
-        draw.line([(x, 0), (x, 720)], fill=(4, 7, 14, alpha))
+    for x in range(0, 720):
+        alpha = int(240 * (1 - (x / 720) ** 1.4))
+        draw.line([(x, 0), (x, 720)], fill=(4, 7, 15, alpha))
         
-    # رسم رموز المنظمات الخمس الحقيقية المتوهجة
-    draw_syndicate_emblems(draw)
+    for y in range(540, 720):
+        alpha = int(190 * ((y - 540) / 180))
+        draw.line([(0, y), (1280, y)], fill=(4, 7, 15, alpha))
         
-    # إطار نيون خارجي
     draw.rectangle([(0, 0), (1280, 720)], outline=(0, 225, 255, 240), width=8)
     
-    # شارة رقم الحلقة والملف في أعلى اليسار
-    draw.rectangle([(42, 42), (540, 118)], fill=(220, 20, 45, 250), outline=(255, 255, 255, 200), width=2)
+    # شارة رقم الملف فقط (FILE #001 // SECRET) بدون رقم الحلقة
+    draw.rectangle([(42, 42), (490, 118)], fill=(220, 20, 45, 250), outline=(255, 255, 255, 200), width=2)
     
     try:
-        font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 34)
+        font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 36)
         font_series = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 22)
-        font_hook = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 92)
+        font_hook = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 90)
     except Exception:
         font_badge = font_series = font_hook = ImageFont.load_default()
         
-    draw.text((291, 80), f"EP. {ep_num:02d} // FILE #{ep_num:03d}", fill=(255, 255, 255, 255), font=font_badge, anchor="mm")
-    draw.text((45, 150), "THE FRACTURE FILES // CLASSIFIED", fill=(0, 235, 255, 255), font=font_series, anchor="lm")
+    draw.text((266, 80), f"FILE #{ep_num:03d} // SECRET", fill=(255, 255, 255, 255), font=font_badge, anchor="mm")
+    draw.text((45, 150), "THE FRACTURE FILES // ARCHIVE", fill=(0, 235, 255, 255), font=font_series, anchor="lm")
     
-    # تقسيم عبارة الصدمة القصيرة إلى سطرين ضخمين (أبيض + أصفر نيون)
     clean_hook = hook_text.upper().strip()[:24]
     words = clean_hook.split()
     if len(words) >= 2:
@@ -325,7 +321,7 @@ def create_custom_thumbnail(hook_text, ep_num, fallback_source_img=None):
     else:
         hook_lines = [clean_hook]
         
-    y_cursor = 285
+    y_cursor = 275
     for idx, line in enumerate(hook_lines):
         text_color = (255, 220, 40, 255) if idx == 1 else (255, 255, 255, 255)
         draw.text(
@@ -337,9 +333,10 @@ def create_custom_thumbnail(hook_text, ep_num, fallback_source_img=None):
             stroke_width=7,
             stroke_fill=(0, 0, 0, 255)
         )
-        y_cursor += 115
+        y_cursor += 110
         
-    combined = Image.alpha_composite(img, overlay).convert("RGB")
+    combined = Image.alpha_composite(img, overlay)
+    combined = draw_glowing_syndicate_seals(combined).convert("RGB")
     combined.save(final_thumb, quality=95)
     return final_thumb
 # تطبيق التلوين السينمائي التفاعلي حسب سياق المشهد والمنظمة
@@ -432,7 +429,7 @@ def apply_vertical_short_overlay(img_path, subtitle_text, ep_num, out_path):
     except Exception:
         font_top = font_sub = font_cta = ImageFont.load_default()
         
-    draw.text((540, 130), f"THE FRACTURE FILES // EP.{ep_num:03d}", fill=(0, 225, 255, 255), font=font_top, anchor="mm")
+    draw.text((540, 130), f"THE FRACTURE FILES // FILE #{ep_num:03d}", fill=(0, 225, 255, 255), font=font_top, anchor="mm")
     
     words = subtitle_text.split()
     chunk = max(1, (len(words) + 2) // 3)
@@ -719,7 +716,7 @@ if __name__ == "__main__":
     script_data = generate_full_episode(news, bible)
     print(f"Total scenes generated: {len(script_data['scenes'])}")
     
-    # توليد الغلاف الغامض مع رموز المنظمات الخمس وعبارة الصدمة القصيرة أولاً
+    # توليد الغلاف الغامض مع الهرم وأختام المنظمات الخمس المتوهجة ورقم الملف أولاً
     thumb_file = create_custom_thumbnail(
         script_data.get("thumbnail_hook", "NOT AN ACCIDENT"),
         ep_num
@@ -757,7 +754,7 @@ if __name__ == "__main__":
         try:
             time.sleep(5)
             main_link = "".join(["https://", "youtu.be/", main_id])
-            short_title = f"{script_data.get('short_title', 'The Shadow Conspiracy')} | Ep.{ep_num} #Shorts"
+            short_title = f"{script_data.get('short_title', 'The Shadow Conspiracy')} | File #{ep_num:03d} #Shorts"
             short_desc = (
                 f"Watch the full decoded intelligence file here: {main_link}\n\n"
                 f"📰 Based on: {news['title']} ({news['date']})\n"
