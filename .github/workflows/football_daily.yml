@@ -1,0 +1,43 @@
+name: Daily Football Intelligence Episode
+
+on:
+  schedule:
+    - cron: '30 14 * * *' # يعمل يومياً الساعة 6:30 مساءً بتوقيت الإمارات (14:30 UTC)
+  workflow_dispatch: # يسمح لك بتشغيله يدوياً في أي وقت
+
+permissions:
+  contents: write
+
+jobs:
+  produce-football-episode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install FFmpeg and dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+
+      - name: Run Football AI Video Agent
+        env:
+          UAE_NEWS_AGEN: ${{ secrets.UAE_NEWS_AGEN }}
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+        run: python football_agent.py
+
+      - name: Update Football Memory
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "Pitch Protocol Bot"
+          git add football_bible.json
+          git commit -m "Update football series memory" || exit 0
+          git pull --rebase origin main
+          git push
