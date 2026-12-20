@@ -33,14 +33,14 @@ os.makedirs(TEMP_DIR, exist_ok=True)
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-# 2. جلب أحدث أخبار كرة القدم حول العالم خلال آخر 24 ساعة (مع منع التكرار)
+# 2. جلب أحدث أخبار كرة القدم والمنتخبات حول العالم خلال آخر 24 ساعة (مع منع التكرار)
 def fetch_global_football_news(recent_topics=None):
     recent_text = " ".join(recent_topics or []).lower()
     queries = [
         "football match drama OR comeback OR Champions League",
-        "football transfer news OR manager sacked OR blockbuster signing",
-        "World Cup OR Premier League OR La Liga OR Saudi Pro League drama",
-        "football tactical masterclass OR rivalry clash OR injury shock"
+        "football transfer news OR blockbuster signing OR superstar",
+        "World Cup OR national team OR international football clash",
+        "Premier League OR La Liga OR Serie A OR Saudi Pro League star"
     ]
     random.shuffle(queries)
     base_news_url = "".join(["https://", "https://google.com", "/rss/search?q="])
@@ -60,9 +60,9 @@ def fetch_global_football_news(recent_topics=None):
                     "link": entry.link
                 }
     return {
-        "title": "Global Football Transfer Window & Tactical Rivalry Reaches Boiling Point",
+        "title": "Global Football Superstars & National Teams Clash in High-Stakes Tactical Showdown",
         "date": today_str,
-        "summary": "Top clubs across Europe, Asia, and the Americas are locked in high-stakes tactical battles and secret transfer negotiations.",
+        "summary": "World-famous football stars and national team icons face off in dramatic transfer and tactical battles.",
         "link": "Global Football Wire"
     }
 
@@ -84,45 +84,54 @@ def call_gemini_json(prompt):
             time.sleep(wait_sec)
     raise RuntimeError("Gemini models temporarily unavailable.")
 
-# 3. توليد السيناريو الكروي الشامل (دراما + رادار ميركاتو + كواليس + موجز تكتيكي + مكان الغلاف)
+# 3. توليد السيناريو الكروي مع شرح تفصيلي للخبر وتفاصيل الموضوع لوصف اليوتيوب
 def generate_football_episode(news, bible):
     ep_num = bible["episode_count"] + 1
     
-    print("Writing Part 1/2 (Match Drama, Transfer Radar & Thumbnail Concept)...")
+    print("Writing Part 1/2 (Full News Explanation, Topic Details & First 14 Scenes)...")
     part1_prompt = f"""
-    You are the lead showrunner and sports anime director for "{bible['series_title']}".
+    You are the lead showrunner and sports anime art director for "{bible['series_title']}".
     RECENT EPISODES: {bible['recent_topics'][-5:]}
     TODAY'S GLOBAL FOOTBALL NEWS: {news['title']} (Date: {news['date']})
+    NEWS SUMMARY: {news['summary']}
     
     Create Episode #{ep_num} combining:
     1. Match Drama & Rivalry (Blue Lock sports anime intensity)
-    2. Transfer Radar & Backstage Secrets (locker room tension, boardroom deals)
-    3. Quick Tactical Breakdown (formations, pressing traps, key stats)
+    2. Transfer Radar & Backstage Secrets
+    3. Quick Tactical Breakdown
     
-    Generate EXACTLY 14 scenes for Part 1 (The Drama & Backstage Secrets).
+    Generate EXACTLY 14 scenes for Part 1.
+    VISUAL DIRECTION RULES (CRITICAL):
+    - Every scene MUST feature famous football stars or iconic national team players interacting inside breathtaking, surreal, fantasy football stadiums.
+    - Rotate between dramatic close-ups of famous national team stars, intense 1v1 player duels, and wide shots of fantasy stadiums.
+    
     Each scene MUST have:
     - "speaker": Either "tactician" (main male narrator) or "scout" (female transfer/data insider, use for 3-4 scenes).
-    - "mood": One of "emerald" (pitch action, stadium floodlights), "crimson" (rivalry clash, red card, crisis), "cyan" (tactical board, data analysis), or "amber" (transfer radar, golden trophy, backstage).
+    - "mood": One of "emerald", "crimson", "cyan", or "amber".
     - "narration": 15 to 19 words of punchy, high-energy English sports commentary.
-    - "image_prompt": Vivid sports anime scene description (18 to 23 words, NO text in image, NO real copyrighted logos) showing dramatic athletes, managers in shadowed boardrooms, or futuristic tactical holograms.
+    - "image_prompt": Vivid sports anime keyframe description (20 to 26 words, NO text in image) naming famous football players/national team stars + fantasy stadium setting.
     
-    Also provide:
+    Also provide for the YouTube Video Description & Thumbnail:
     - "youtube_title": High-CTR magnetic English title (e.g. "The Secret Tactical Trap That Shocked Football | File #{ep_num:03d}").
-    - "thumbnail_hook": 2 to 3 bold uppercase shock words (e.g. "SECRET DEAL", "TACTICAL TRAP", "PURE CHAOS").
-    - "thumbnail_setting": A vivid 15-word description of the exact background location matching today's topic (e.g. "rain-soaked futuristic stadium tunnel under blazing floodlights" or "luxury shadowy executive boardroom overlooking a glowing night stadium").
+    - "featured_star": The exact name and jersey theme of the most famous football player connected to today's news.
+    - "thumbnail_hook": 2 to 3 bold uppercase shock words (e.g. "UNSTOPPABLE", "SECRET DEAL", "TACTICAL TRAP").
+    - "thumbnail_setting": A vivid 15-word description of a breathtaking fantasy football stadium matching today's story.
     - "short_title": Catchy 5-word title for the YouTube Short teaser.
-    - "tactical_briefing": A compelling 2-paragraph breakdown covering the Match Drama, Transfer Radar, and Tactical Lesson of today's story.
-    - "tactical_metrics": 4 key performance/radar metrics (0-100) for the outro pitch radar (e.g. {{"Pressing Intensity": 88, "Transfer Shock": 92, "Tactical Control": 81, "Drama Level": 95}}).
+    - "news_story_details": A detailed, engaging 2-paragraph explanation of today's real football news event, who is involved (players, clubs, national teams), what happened on and off the pitch, and why it matters globally.
+    - "tactical_briefing": A 2-paragraph deep dive into the Match Drama, Transfer Radar rumors, and Tactical Breakdown behind this story.
+    - "tactical_metrics": 4 key performance/radar metrics (0-100) for the outro pitch radar.
     
     OUTPUT STRICTLY JSON:
     {{
       "youtube_title": "...",
+      "featured_star": "...",
       "thumbnail_hook": "...",
       "thumbnail_setting": "...",
       "short_title": "...",
+      "news_story_details": "...",
       "tactical_briefing": "...",
       "episode_summary": "1-sentence summary of this episode",
-      "tactical_metrics": {{"Pressing Intensity": 85, "Transfer Radar": 90, "Tactical Control": 80, "Drama Index": 94}},
+      "tactical_metrics": {{"Pressing Intensity": 88, "Transfer Radar": 92, "Tactical Control": 84, "Drama Index": 95}},
       "scenes": [
         {{"speaker": "tactician", "mood": "emerald", "narration": "...", "image_prompt": "..."}}
       ]
@@ -132,18 +141,19 @@ def generate_football_episode(news, bible):
     part1_scenes = meta.get("scenes", [])
     time.sleep(4)
 
-    print("Writing Part 2/2 (Transfer Radar, Tactical Breakdown & Climax)...")
+    print("Writing Part 2/2 (National Team Icons, Fantasy Arenas & Climax)...")
     last_narration = part1_scenes[-1]["narration"] if part1_scenes else news["title"]
     part2_prompt = f"""
     Continue Episode #{ep_num} of "{bible['series_title']}" right after: "{last_narration}".
-    Write PART 2 covering the Transfer Radar revelations, Tactical Breakdown, and dramatic closing verdict.
+    Write PART 2 covering Transfer Radar revelations, Tactical Breakdown, and dramatic closing verdict.
     Generate EXACTLY 14 scenes for Part 2.
+    Every scene MUST combine famous football players / iconic national team stars in dramatic poses with breathtaking fantasy football stadiums.
     
     Each scene MUST have:
     - "speaker": Either "tactician" or "scout" (use "scout" for 3-4 scenes).
     - "mood": One of "emerald", "crimson", "cyan", or "amber".
     - "narration": 15 to 19 words of punchy, dramatic English sports storytelling.
-    - "image_prompt": Vivid sports anime keyframe description (18 to 23 words, NO text in image, NO copyrighted club logos).
+    - "image_prompt": Vivid sports anime keyframe description (20 to 26 words, NO text in image) featuring famous football stars and fantasy stadiums.
     
     OUTPUT STRICTLY JSON:
     {{
@@ -190,8 +200,8 @@ def generate_procedural_pitch_image(output_path, scene_idx):
 
 # 5. محرك توليد صور الأنيمي الرياضي
 def generate_anime_image(prompt, output_path, scene_idx, is_thumbnail=False):
-    clean_prompt = f"Blue Lock sports anime keyframe, {prompt}, dramatic floodlights, sharp lineart, 4k"
-    encoded_prompt = urllib.parse.quote(clean_prompt[:420])
+    clean_prompt = f"Blue Lock sports anime keyframe, {prompt}, epic stadium floodlights, sharp lineart, 4k"
+    encoded_prompt = urllib.parse.quote(clean_prompt[:430])
     seed = random.randint(1, 9999999)
     
     base_pollinations = "".join(["https://", "image.pollinations.ai", "/prompt/"])
@@ -224,7 +234,7 @@ def generate_anime_image(prompt, output_path, scene_idx, is_thumbnail=False):
         time.sleep(2.5)
     return False
 
-# رسم 4 رموز تكتيكية متوهجة لأقسام الحلقة (دراما + ميركاتو + كواليس + تكتيك)
+# رسم 4 رموز تكتيكية متوهجة لأقسام الحلقة
 def draw_football_intel_badges(base_rgba):
     glow_layer = Image.new("RGBA", base_rgba.size, (0, 0, 0, 0))
     g_draw = ImageDraw.Draw(glow_layer)
@@ -233,7 +243,7 @@ def draw_football_intel_badges(base_rgba):
         (740, 625, (35, 235, 145, 255), "DRAMA"),
         (885, 625, (255, 195, 35, 255), "RADAR"),
         (1030, 625, (0, 225, 255, 255), "TACTICS"),
-        (1175, 625, (255, 65, 85, 255), "INTEL")
+        (1175, 625, (255, 65, 85, 255), "STARS")
     ]
     try:
         font_tag = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 18)
@@ -249,18 +259,18 @@ def draw_football_intel_badges(base_rgba):
     combined = Image.alpha_composite(combined, glow_layer)
     return combined
 
-# 6. تصميم صورة مصغرة جذابة (شخصية رياضية مرسومة باحترافية + مكان حسب الموضوع + رقم الملف)
-def create_football_thumbnail(hook_text, setting_desc, ep_num, fallback_source_img=None):
+# 6. تصميم صورة مصغرة احترافية تبرز نجم كرة القدم المشهور داخل ملعب خيالي
+def create_football_thumbnail(hook_text, featured_star, setting_desc, ep_num, fallback_source_img=None):
     final_thumb = "football_thumbnail.jpg"
-    custom_art_path = os.path.join(TEMP_DIR, "thumb_football_pro.jpg")
+    custom_art_path = os.path.join(TEMP_DIR, "thumb_football_star.jpg")
     
-    athlete_prompt = (
-        f"intense professional football athlete standing on the right side inside {setting_desc}, "
-        "glowing emerald and cyan aura eyes, dramatic rim lighting, dynamic sports anime poster art style, "
-        "high contrast, masterpiece, no text, no real logos"
+    star_prompt = (
+        f"heroic close-up sports anime portrait of famous football superstar {featured_star} standing on the right side, "
+        f"background of {setting_desc}, glowing energy aura, intense determined expression, "
+        "dramatic stadium rim lighting, high contrast sports anime poster masterpiece, no text"
     )
-    print("Generating Pro Sports Anime Athlete & Custom Location Thumbnail...")
-    art_ok = generate_anime_image(athlete_prompt, custom_art_path, 88, is_thumbnail=True)
+    print(f"Generating Famous Football Star Thumbnail ({featured_star})...")
+    art_ok = generate_anime_image(star_prompt, custom_art_path, 88, is_thumbnail=True)
     source_img = custom_art_path if art_ok else fallback_source_img
     
     if not source_img or not os.path.exists(source_img):
@@ -269,14 +279,14 @@ def create_football_thumbnail(hook_text, setting_desc, ep_num, fallback_source_i
         
     img = Image.open(source_img).convert("RGB").resize((1280, 720))
     img = ImageEnhance.Contrast(img).enhance(1.28)
-    img = ImageEnhance.Color(img).enhance(1.34)
+    img = ImageEnhance.Color(img).enhance(1.35)
     img = img.convert("RGBA")
     
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     
-    for x in range(0, 730):
-        alpha = int(242 * (1 - (x / 730) ** 1.35))
+    for x in range(0, 720):
+        alpha = int(242 * (1 - (x / 720) ** 1.35))
         draw.line([(x, 0), (x, 720)], fill=(5, 10, 16, alpha))
         
     draw.rectangle([(0, 0), (1280, 720)], outline=(35, 235, 145, 245), width=8)
@@ -290,7 +300,7 @@ def create_football_thumbnail(hook_text, setting_desc, ep_num, fallback_source_i
         font_badge = font_series = font_hook = ImageFont.load_default()
         
     draw.text((276, 80), f"PITCH FILE #{ep_num:03d} // LIVE", fill=(255, 255, 255, 255), font=font_badge, anchor="mm")
-    draw.text((45, 150), "PITCH PROTOCOL // GLOBAL INTEL", fill=(35, 235, 145, 255), font=font_series, anchor="lm")
+    draw.text((45, 150), "PITCH PROTOCOL // GLOBAL STARS", fill=(35, 235, 145, 255), font=font_series, anchor="lm")
     
     clean_hook = hook_text.upper().strip()[:24]
     words = clean_hook.split()
@@ -676,7 +686,8 @@ if __name__ == "__main__":
     
     thumb_file = create_football_thumbnail(
         script_data.get("thumbnail_hook", "TACTICAL TRAP"),
-        script_data.get("thumbnail_setting", "dramatic night football stadium under blazing floodlights"),
+        script_data.get("featured_star", "world famous football superstar in glowing national team jersey"),
+        script_data.get("thumbnail_setting", "colossal futuristic neon football stadium floating above storm clouds"),
         ep_num
     )
     time.sleep(3.5)
@@ -694,14 +705,17 @@ if __name__ == "__main__":
     
     full_description = (
         f"PITCH PROTOCOL delivers daily global football drama, transfer radar secrets, and tactical breakdowns.\n\n"
-        f"⚽ FEATURED GLOBAL HEADLINE:\n"
-        f"• Story: {news['title']}\n"
-        f"• Date: {news['date']}\n\n"
+        f"📰 BREAKING FOOTBALL NEWS (24-HOUR WIRE):\n"
+        f"• Headline: {news['title']}\n"
+        f"• Date Reported: {news['date']}\n"
+        f"• Featured Star: {script_data.get('featured_star', 'Global Football Icons')}\n\n"
+        f"📖 FULL STORY & TOPIC DETAILS:\n"
+        f"{script_data.get('news_story_details', '')}\n\n"
         f"📊 TACTICAL & MERCATO INTELLIGENCE BRIEFING:\n"
         f"{script_data.get('tactical_briefing', '')}\n\n"
         f"⏱️ EPISODE CHAPTERS:\n"
         f"{chapters_text}\n\n"
-        f"#Football #Soccer #TransferNews #Tactics #ChampionsLeague #FootballAnime #PitchProtocol"
+        f"#Football #Soccer #TransferNews #Tactics #ChampionsLeague #WorldCup #FootballAnime #PitchProtocol"
     )
     
     # 1. رفع الحلقة الرئيسية
@@ -709,11 +723,11 @@ if __name__ == "__main__":
         main_video,
         script_data["youtube_title"],
         full_description,
-        ["football", "soccer", "transfer news", "tactics", "champions league", "sports anime"],
+        ["football", "soccer", "transfer news", "tactics", "champions league", "world cup", "sports anime"],
         thumb_file
     )
     
-    # 2. رفع مقطع YouTube Short بشكل آمن
+    # 2. رفع مقطع YouTube Short بشكل آمن مع ملخص القصة ورابط الحلقة
     if short_video and main_id:
         try:
             time.sleep(5)
@@ -721,7 +735,8 @@ if __name__ == "__main__":
             short_title = f"{script_data.get('short_title', 'Football Tactical Intel')} | File #{ep_num:03d} #Shorts"
             short_desc = (
                 f"Watch the full tactical & transfer breakdown here: {main_link}\n\n"
-                f"⚽ Story: {news['title']} ({news['date']})\n"
+                f"⚽ Headline: {news['title']} ({news['date']})\n"
+                f"📌 Summary: {script_data.get('episode_summary', '')}\n"
                 f"#Shorts #Football #Soccer #TransferNews #Tactics #PitchProtocol"
             )
             upload_to_youtube(
