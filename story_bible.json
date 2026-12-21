@@ -26,19 +26,20 @@
     "The Silent Prism": "Controls global AI and data networks; disables security systems, leaks false data, and frames rival syndicates while studying human panic.",
     "The Seventh Meridian": "Guardians of Earth's electromagnetic ley lines; triggers calculated counter-disasters to bleed off planetary pressure and prevent total extinction."
   },
-  "episode_count": 4,
+  "episode_count": 5,
   "war_status": {
-    "Aegis-Vortex Syndicate": "48%",
-    "Project Chronos-Gaia": "53%",
-    "The Sunken Atlas": "47%",
-    "The Silent Prism": "57%",
-    "The Seventh Meridian": "52%"
+    "Aegis-Vortex Syndicate": "49%",
+    "Project Chronos-Gaia": "52%",
+    "The Sunken Atlas": "46%",
+    "The Silent Prism": "59%",
+    "The Seventh Meridian": "54%"
   },
   "recent_episodes_summary": [
     "Series initialization: The five shadow syndicates have entered a silent cold war across the globe.",
     "Ep 1: When a worldwide electromagnetic anomaly blindfolds global monitoring stations, the Archivist and Intel Analyst trace the pulse back to an escalating shadow war.",
     "Ep 2: When an unprecedented electromagnetic wave blinds global monitoring arrays, the Archivist uncovers a covert clash between ancient ley-line guardians and rogue subterranean excavators.",
     "Ep 3: The Archivist and Intel Analyst trace a worldwide electromagnetic anomaly to a massive multi-syndicate shadow clash.",
-    "Ep 4: When a sudden global electromagnetic pulse disables planetary monitoring arrays, the Archivist unmasks a coordinated multi-syndicate strike concealed beneath the worldwide blackout."
+    "Ep 4: When a sudden global electromagnetic pulse disables planetary monitoring arrays, the Archivist unmasks a coordinated multi-syndicate strike concealed beneath the worldwide blackout.",
+    "Ep 5: When a worldwide electromagnetic anomaly blindfolds global monitoring stations, the Archivist traces the pulse to an armed subterranean breach at a critical ley-line nexus."
   ]
 }
